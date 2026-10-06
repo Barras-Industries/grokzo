@@ -1,0 +1,142 @@
+{
+  "period": {
+    "label": "yesterday",
+    "from": "2026-10-05",
+    "to": "2026-10-05",
+    "timezone": "Europe/London"
+  },
+  "totals": {
+    "money_in": {
+      "minor_units": 0,
+      "value": "0.00",
+      "currency": "GBP",
+      "display": "£0.00"
+    },
+    "money_out": {
+      "minor_units": 11485,
+      "value": "114.85",
+      "currency": "GBP",
+      "display": "£114.85"
+    },
+    "net": {
+      "minor_units": -11485,
+      "value": "-114.85",
+      "currency": "GBP",
+      "display": "-£114.85"
+    },
+    "transactions_in": 0,
+    "transactions_out": 6,
+    "moved_into_pots": {
+      "minor_units": 0,
+      "value": "0.00",
+      "currency": "GBP",
+      "display": "£0.00"
+    },
+    "moved_out_of_pots": {
+      "minor_units": 0,
+      "value": "0.00",
+      "currency": "GBP",
+      "display": "£0.00"
+    }
+  },
+  "count": 6,
+  "returned": 6,
+  "truncated": false,
+  "transactions": [
+    {
+      "id": "tx_demo00000748",
+      "date": "2026-10-05",
+      "time": "20:32",
+      "amount": {
+        "minor_units": -280,
+        "value": "-2.80",
+        "currency": "GBP",
+        "display": "-£2.80"
+      },
+      "direction": "debit",
+      "name": "Transport for London",
+      "category": "transport",
+      "status": "settled"
+    },
+    {
+      "id": "tx_demo00000755",
+      "date": "2026-10-05",
+      "time": "19:14",
+      "amount": {
+        "minor_units": -6830,
+        "value": "-68.30",
+        "currency": "GBP",
+        "display": "-£68.30"
+      },
+      "direction": "debit",
+      "name": "Tesco",
+      "category": "groceries",
+      "status": "settled"
+    },
+    {
+      "id": "tx_demo00000754",
+      "date": "2026-10-05",
+      "time": "09:44",
+      "amount": {
+        "minor_units": -1240,
+        "value": "-12.40",
+        "currency": "GBP",
+        "display": "-£12.40"
+      },
+      "direction": "debit",
+      "name": "Pret A Manger",
+      "category": "eating_out",
+      "status": "settled"
+    },
+    {
+      "id": "tx_demo00000747",
+      "date": "2026-10-05",
+      "time": "09:20",
+      "amount": {
+        "minor_units": -385,
+        "value": "-3.85",
+        "currency": "GBP",
+        "display": "-£3.85"
+      },
+      "direction": "debit",
+      "name": "Pret A Manger",
+      "category": "eating_out",
+      "status": "settled"
+    },
+    {
+      "id": "tx_demo00000756",
+      "date": "2026-10-05",
+      "time": "08:48",
+      "amount": {
+        "minor_units": -2350,
+        "value": "-23.50",
+        "currency": "GBP",
+        "display": "-£23.50"
+      },
+      "direction": "debit",
+      "name": "Trainline",
+      "category": "transport",
+      "status": "settled"
+    },
+    {
+      "id": "tx_demo00000746",
+      "date": "2026-10-05",
+      "time": "04:07",
+      "amount": {
+        "minor_units": -400,
+        "value": "-4.00",
+        "currency": "GBP",
+        "display": "-£4.00"
+      },
+      "direction": "debit",
+      "name": "GitHub",
+      "category": "bills",
+      "status": "settled"
+    }
+  ],
+  "data_coverage": {
+    "history_from": "2026-07-10",
+    "transactions_stored": 158,
+    "last_synced": "2026-10-06T22:21:21+00:00"
+  }
+}
