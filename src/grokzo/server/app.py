@@ -166,7 +166,7 @@ class EdgeMiddleware:
                 elif not path.startswith("/mcp"):
                     add(
                         b"content-security-policy",
-                        b"default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https:; "
+                        b"default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; form-action 'self' https:; "
                         b"base-uri 'none'; frame-ancestors 'none'",
                     )
                     add(b"cache-control", b"no-store")
@@ -425,7 +425,7 @@ async def monzo_status(state: AppState) -> dict[str, Any]:
         return {"mode": "demo", "transactions stored": state.db.stats()["transactions"]}
     p = state.provider
     info = p.token_info() if hasattr(p, "token_info") else {}
-    out: dict[str, Any] = {"connected": info.get("connected", False)}
+    out: dict[str, Any] = {"connected": "yes" if info.get("connected") else "no"}
     if info.get("connected"):
         out["authorised at"] = info.get("authorised_at")
         out["refresh token"] = "yes" if info.get("has_refresh_token") else "no"

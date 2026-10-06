@@ -9,17 +9,19 @@ from __future__ import annotations
 from html import escape
 
 CSS = """
+@font-face{font-family:Archivo;src:url(/assets/archivo.woff2) format("woff2");font-weight:400 800;font-stretch:62.5% 100%;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url(/assets/plex-mono-medium.woff2) format("woff2");font-weight:500;font-display:swap}
 :root{--surface:#F5F3EC;--raised:#FFFFFF;--fg:#0A0A0A;--muted:#3D3B36;--subtle:#65615A;--line:#E4E1D6;
 --strong:#0A0A0A;--accent:#0A0A0A;--on-accent:#ECE8D8;--error:#C81F14;--ok:#0A7444;color-scheme:light dark}
 @media (prefers-color-scheme:dark){:root{--surface:#0A0A0A;--raised:#141414;--fg:#ECE8D8;--muted:#C9C5B8;
 --subtle:#908C84;--line:#26261F;--strong:#ECE8D8;--accent:#ECE8D8;--on-accent:#0A0A0A;--error:#F0584E;--ok:#3FB67A}}
 *{box-sizing:border-box}body{margin:0;background:var(--surface);color:var(--fg);
-font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+font:16px/1.5 Archivo,system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:34rem;margin:0 auto;padding:3rem 1rem}
-.mark{font:800 1rem/1 system-ui;letter-spacing:.04em;text-transform:uppercase;border-bottom:2px solid var(--strong);
+.mark{font:800 1.1rem/1 Archivo,system-ui;font-stretch:62.5%;letter-spacing:.04em;text-transform:uppercase;border-bottom:2px solid var(--strong);
 padding-bottom:.75rem;margin-bottom:2rem;display:flex;gap:.5rem;align-items:center}
 .mark i{display:inline-block;width:.8rem;height:.8rem;background:var(--accent)}
-h1{font:700 1.75rem/1.1 system-ui;font-stretch:condensed;text-transform:uppercase;letter-spacing:.01em;margin:0 0 1rem}
+h1{font:700 2.4rem/1 Archivo,system-ui;font-stretch:62.5%;text-transform:uppercase;letter-spacing:.01em;margin:0 0 1rem}
 .label{font:500 .75rem/1.2 ui-monospace,"IBM Plex Mono",monospace;text-transform:uppercase;letter-spacing:.08em;
 color:var(--subtle)}
 .card{background:var(--raised);border:1px solid var(--line);padding:1.25rem;margin:1.25rem 0}
@@ -27,7 +29,7 @@ p{color:var(--muted)}code{font-family:ui-monospace,"IBM Plex Mono",monospace;fon
 input[type=password]{width:100%;padding:.75rem;border:1px solid var(--subtle);background:var(--raised);color:var(--fg);
 font:inherit;border-radius:0;margin:.5rem 0 1rem}
 button,.button{display:inline-block;min-height:44px;padding:.7rem 1.2rem;border:2px solid var(--accent);
-background:var(--accent);color:var(--on-accent);font:600 .9rem/1 system-ui;text-transform:uppercase;letter-spacing:.06em;
+background:var(--accent);color:var(--on-accent);font:600 .9rem/1 Archivo,system-ui;text-transform:uppercase;letter-spacing:.06em;
 cursor:pointer;text-decoration:none;border-radius:0}
 button.secondary{background:transparent;color:var(--fg)}
 button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
