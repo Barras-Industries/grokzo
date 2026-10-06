@@ -1,0 +1,47 @@
+[project]
+name = "grokzo"
+version = "0.1.0"
+description = "Read-only MCP server that lets Grok answer questions about your Monzo account."
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "Matthew Barras" }]
+requires-python = ">=3.13"
+dependencies = [
+    "cryptography>=46",
+    "httpx>=0.28.1",
+    "mcp>=2.3,<3",
+    "pyjwt[crypto]>=2.10",
+    "tzdata>=2026.5",
+    "uvicorn>=0.54.0",
+]
+
+[project.scripts]
+grokzo = "grokzo.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.12.18,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pip-audit>=2.10.1",
+    "pytest>=9.1.1",
+    "pytest-asyncio>=1.4.0",
+    "respx>=0.23.1",
+    "ruff>=0.16.10",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
