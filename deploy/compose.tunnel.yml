@@ -10,7 +10,7 @@ services:
     restart: unless-stopped
     env_file: ../.env
     environment:
-      GROKZO_TRUST_PROXY_HEADERS: "1"  # cloudflared sets CF-Connecting-IP; nothing else can reach the app
+      GROKZO_CLIENT_IP_HEADER: cf-connecting-ip  # set by Cloudflare; nothing else can reach the app
     volumes:
       - grokzo-data:/data
     expose:
@@ -25,7 +25,7 @@ services:
       options: { max-size: "10m", max-file: "5" }
 
   cloudflared:
-    image: cloudflare/cloudflared:2025.11.1
+    image: cloudflare/cloudflared:2026.10.0
     restart: unless-stopped
     command: tunnel --no-autoupdate run
     environment:

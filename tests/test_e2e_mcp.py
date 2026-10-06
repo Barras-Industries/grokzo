@@ -225,3 +225,42 @@ def test_prm_at_root_and_manual_client_redirect(client):
         follow_redirects=False,
     )
     assert r.status_code == 400
+
+
+def test_raw_authorization_header_is_accepted(client):
+    h = {"authorization": STATIC, "accept": "application/json, text/event-stream", "content-type": "application/json"}
+    body = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "xai", "version": "1"}},
+    }
+    assert client.post("/mcp", json=body, headers=h).status_code == 200
+    assert client.post("/mcp", json=body, headers={**h, "authorization": "wrong-token"}).status_code == 401
+
+
+def test_owner_logout_clears_session(client):
+    owner_login(client)
+    assert client.get("/monzo/connect", follow_redirects=False).status_code == 200
+    client.post("/owner/logout")
+    assert client.get("/monzo/connect", follow_redirects=False).status_code == 303
+
+
+def test_accounts_do_not_expose_account_numbers(client):
+    res = call_tool(client, STATIC, "get_accounts")["result"]["structuredContent"]
+    assert all("account_number_last4" not in a and "sort_code" not in a for a in res["accounts"])
+    tx = call_tool(client, STATIC, "search_transactions", {"query": "rent"})["result"]["structuredContent"]
+    detail = call_tool(client, STATIC, "get_transaction", {"transaction_id": tx["transactions"][0]["id"]})
+    assert "metadata" not in detail["result"]["structuredContent"]["transaction"]
+
+
+def test_client_ip_uses_only_the_configured_header():
+    from grokzo.server.app import client_ip
+
+    scope = {
+        "client": ("10.0.0.5", 1234),
+        "headers": [(b"x-forwarded-for", b"6.6.6.6, 203.0.113.9"), (b"cf-connecting-ip", b"7.7.7.7")],
+    }
+    assert client_ip(scope, None) == "10.0.0.5"
+    assert client_ip(scope, "x-forwarded-for") == "203.0.113.9"  # right-most: appended by our proxy
+    assert client_ip(scope, "cf-connecting-ip") == "7.7.7.7"

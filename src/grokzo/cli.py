@@ -66,7 +66,7 @@ def main(argv: list[str] | None = None) -> int:
             app,
             host=settings.host,
             port=settings.port,
-            proxy_headers=False,  # client IPs come from EdgeMiddleware when GROKZO_TRUST_PROXY_HEADERS=1
+            proxy_headers=False,  # client IPs come from EdgeMiddleware (GROKZO_CLIENT_IP_HEADER)
             server_header=False,
             access_log=False,  # EdgeMiddleware logs method, path, status, ms (no query strings)
             log_config=None,

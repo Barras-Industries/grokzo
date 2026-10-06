@@ -93,7 +93,6 @@ def tx_detail(t: Transaction, tz: ZoneInfo) -> dict:
             "payment_scheme": t.scheme,
             "category_splits": {k: Money(v, t.amount.currency).to_dict() for k, v in t.categories.items()},
             "tags": list(t.tags),
-            "metadata": t.metadata,
         }
     )
     return {k: v for k, v in out.items() if v not in (None, [], {})}

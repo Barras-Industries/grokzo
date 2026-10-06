@@ -9,7 +9,7 @@ services:
     restart: unless-stopped
     env_file: ../.env
     environment:
-      GROKZO_TRUST_PROXY_HEADERS: "1"
+      GROKZO_CLIENT_IP_HEADER: x-forwarded-for  # Traefik appends the real client IP
     volumes:
       - grokzo-data:/data
     expose:

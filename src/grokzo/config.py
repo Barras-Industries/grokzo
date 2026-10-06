@@ -19,6 +19,15 @@ class ConfigError(ValueError):
     pass
 
 
+def _client_ip_header(v: str | None) -> str | None:
+    if not v:
+        return None
+    v = v.strip().lower()
+    if v not in ("x-forwarded-for", "cf-connecting-ip"):
+        raise ConfigError("GROKZO_CLIENT_IP_HEADER must be x-forwarded-for or cf-connecting-ip (or empty)")
+    return v
+
+
 @dataclass(frozen=True)
 class Settings:
     public_url: str
@@ -43,7 +52,7 @@ class Settings:
     oidc_allowed_emails: tuple[str, ...] = ()
     oidc_required_role: str | None = None
     health_token: str | None = None
-    trust_proxy_headers: bool = False
+    client_ip_header: str | None = None  # "x-forwarded-for" (right-most entry) or "cf-connecting-ip"
 
     @property
     def is_https(self) -> bool:
@@ -143,5 +152,5 @@ def load(env: dict[str, str] | None = None) -> Settings:
         oidc_allowed_emails=oidc_emails,
         oidc_required_role=oidc_role,
         health_token=health_token,
-        trust_proxy_headers=(get("GROKZO_TRUST_PROXY_HEADERS", "0") or "0").lower() in ("1", "true", "yes"),
+        client_ip_header=_client_ip_header(get("GROKZO_CLIENT_IP_HEADER")),
     )

@@ -174,7 +174,6 @@ def build_mcp(state: AppState, **server_kwargs: Any) -> MCPServer:
                         "currency": a.currency,
                         "opened": a.created.astimezone(tz).date().isoformat(),
                         "closed": a.closed,
-                        "account_number_last4": a.account_number_last4,
                     }
                     for a in accs
                 ],
@@ -286,7 +285,7 @@ def build_mcp(state: AppState, **server_kwargs: Any) -> MCPServer:
         transaction_id: Annotated[str, Field(pattern=r"^tx_[A-Za-z0-9]+$", description="A tx_... id.")],
     ) -> dict[str, Any]:
         """Full detail for one transaction: merchant (name, category, address, website), counterparty, notes,
-        tags, category splits, local currency amount, settlement time, payment scheme and metadata.
+        tags, category splits, local currency amount, settlement time and payment scheme.
 
         Use after a list or search tool when the user asks about one specific payment.
         """

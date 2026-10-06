@@ -78,13 +78,16 @@ def build_state(settings: Settings, provider: Any | None = None) -> AppState:
 # ----------------------------------------------------------------------------- middleware
 
 
-def client_ip(scope: Scope, trust_proxy: bool) -> str:
-    headers = {k.decode().lower(): v.decode() for k, v in scope.get("headers", [])}
-    if trust_proxy:
-        if ip := headers.get("cf-connecting-ip"):
-            return ip.strip()
-        if xff := headers.get("x-forwarded-for"):
-            return xff.split(",")[0].strip()
+def client_ip(scope: Scope, header: str | None) -> str:
+    """Client IP for rate limiting. Only the one header the configured proxy sets is trusted: for
+    X-Forwarded-For the right-most entry (added by our proxy; anything left of it is client-supplied)."""
+    if header:
+        for k, v in scope.get("headers", []):
+            if k.decode().lower() == header:
+                value = v.decode()
+                ip = value.split(",")[-1].strip() if header == "x-forwarded-for" else value.strip()
+                if ip:
+                    return ip
     client = scope.get("client")
     return client[0] if client else "unknown"
 
@@ -119,7 +122,7 @@ class EdgeMiddleware:
         self.state = state
         self.limiter = RateLimiter()
         s = state.settings
-        self.trust_proxy = s.trust_proxy_headers
+        self.ip_header = s.client_ip_header
         self.hsts = s.is_https
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -127,7 +130,7 @@ class EdgeMiddleware:
             await self.app(scope, receive, send)
             return
         path: str = scope.get("path", "")
-        ip = client_ip(scope, self.trust_proxy)
+        ip = client_ip(scope, self.ip_header)
         limit = self.state.settings.rate_limit_per_minute
         bucket = "auth" if path.startswith(SENSITIVE_AUTH_PATHS) else "mcp" if path.startswith("/mcp") else "web"
         if bucket == "auth":
@@ -138,6 +141,9 @@ class EdgeMiddleware:
             self.state.metrics.http_request(429)
             log.warning("rate limited bucket=%s", bucket)
             return
+
+        if path.startswith("/mcp"):
+            scope = _normalise_bearer(scope)
 
         started = time.monotonic()
         status_holder = {"status": 500}
@@ -275,7 +281,7 @@ def create_app(settings: Settings, provider: Any | None = None) -> tuple[Any, Ap
     # ---------------------------------------------------------------- owner sign-in
     @mcp.custom_route("/owner/login", methods=["GET", "POST"], include_in_schema=False)
     async def owner_login(request: Request) -> Response:
-        ip = client_ip(request.scope, s.trust_proxy_headers)
+        ip = client_ip(request.scope, s.client_ip_header)
         if request.method == "GET":
             nxt = _safe_next(request.query_params.get("next"))
             if owner.mode == "oidc":
@@ -318,6 +324,12 @@ def create_app(settings: Settings, provider: Any | None = None) -> tuple[Any, Ap
         set_cookie(resp, SESSION_COOKIE, owner.issue_session(who), 900)
         resp.delete_cookie(OIDC_COOKIE, path="/")
         log.info("owner signed in (oidc)")
+        return resp
+
+    @mcp.custom_route("/owner/logout", methods=["POST", "GET"], include_in_schema=False)
+    async def owner_logout(request: Request) -> Response:
+        resp = HTMLResponse(pages.message_page("Signed out", "Your owner session has ended."))
+        resp.delete_cookie(SESSION_COOKIE, path="/")
         return resp
 
     # ---------------------------------------------------------------- OAuth consent
@@ -417,6 +429,22 @@ def create_app(settings: Settings, provider: Any | None = None) -> tuple[Any, Ap
         host=s.host,
     )
     return EdgeMiddleware(app, state), state
+
+
+def _normalise_bearer(scope: Scope) -> Scope:
+    """Accept `Authorization: <token>` as well as `Authorization: Bearer <token>` on /mcp.
+
+    The xAI API's remote MCP `authorization` field may send the token without the scheme; the token is still
+    verified the same way."""
+    headers = list(scope.get("headers", []))
+    for i, (k, v) in enumerate(headers):
+        if k.lower() == b"authorization":
+            val = v.strip()
+            if val and b" " not in val:
+                headers[i] = (k, b"Bearer " + val)
+                return {**scope, "headers": headers}
+            return scope
+    return scope
 
 
 def _q(v: str) -> str:
