@@ -1,0 +1,39 @@
+# Behind an existing Traefik (e.g. the Barras VPS: entrypoint websecure, certresolver le, network webproxy).
+#   docker compose -f deploy/compose.traefik.yml --env-file .env up -d --build
+# Set GROKZO_HOST_RULE to the public hostname, e.g. grokzo.barrasindustries.com.
+name: grokzo
+services:
+  grokzo:
+    build: ..
+    image: grokzo:local
+    restart: unless-stopped
+    env_file: ../.env
+    environment:
+      GROKZO_TRUST_PROXY_HEADERS: "1"
+    volumes:
+      - grokzo-data:/data
+    expose:
+      - "8000"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=webproxy
+      - traefik.http.routers.grokzo.rule=Host(`${GROKZO_HOST_RULE:?set GROKZO_HOST_RULE}`)
+      - traefik.http.routers.grokzo.entrypoints=websecure
+      - traefik.http.routers.grokzo.tls.certresolver=le
+      - traefik.http.services.grokzo.loadbalancer.server.port=8000
+    networks: [webproxy]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+volumes:
+  grokzo-data:
+
+networks:
+  webproxy:
+    external: true

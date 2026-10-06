@@ -1,0 +1,49 @@
+# Grokzo with Caddy in front (automatic HTTPS from Let's Encrypt). The generic, any-Debian-box deployment.
+#
+#   cp .env.example .env && edit .env       (GROKZO_PUBLIC_URL, secrets, Monzo client)
+#   GROKZO_DOMAIN=mcp.example.com docker compose up -d --build
+#
+# Other front ends: deploy/compose.traefik.yml (an existing Traefik), deploy/compose.tunnel.yml (Cloudflare Tunnel,
+# no open ports). See docs/DEPLOYMENT.md.
+services:
+  grokzo:
+    build: .
+    image: grokzo:local
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      GROKZO_TRUST_PROXY_HEADERS: "1"  # only Caddy can reach the app
+    volumes:
+      - grokzo-data:/data
+    expose:
+      - "8000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+  caddy:
+    image: caddy:2.10
+    restart: unless-stopped
+    depends_on:
+      grokzo:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      GROKZO_DOMAIN: ${GROKZO_DOMAIN:?set GROKZO_DOMAIN, e.g. mcp.example.com}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  grokzo-data:
+  caddy-data:
+  caddy-config:

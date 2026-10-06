@@ -1,0 +1,41 @@
+# Behind a Cloudflare Tunnel: no inbound ports at all, works from a home/lab network.
+#   docker compose -f deploy/compose.tunnel.yml --env-file .env up -d --build
+# CLOUDFLARE_TUNNEL_TOKEN comes from the Cloudflare dashboard (Zero Trust > Networks > Tunnels), with a public
+# hostname routed to http://grokzo:8000.
+name: grokzo
+services:
+  grokzo:
+    build: ..
+    image: grokzo:local
+    restart: unless-stopped
+    env_file: ../.env
+    environment:
+      GROKZO_TRUST_PROXY_HEADERS: "1"  # cloudflared sets CF-Connecting-IP; nothing else can reach the app
+    volumes:
+      - grokzo-data:/data
+    expose:
+      - "8000"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+  cloudflared:
+    image: cloudflare/cloudflared:2025.11.1
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set CLOUDFLARE_TUNNEL_TOKEN}
+    depends_on:
+      grokzo:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  grokzo-data:

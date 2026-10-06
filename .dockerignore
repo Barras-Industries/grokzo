@@ -1,0 +1,13 @@
+.git
+.venv
+.env
+*.env
+data/
+*.sqlite3*
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+site/node_modules/
+site/.svelte-kit/
+docs/
+tests/
