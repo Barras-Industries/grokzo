@@ -193,3 +193,35 @@ def test_security_headers_and_host_check(client):
         headers={"authorization": f"Bearer {STATIC}", "host": "evil.example", "accept": "application/json"},
     )
     assert r.status_code in (400, 403, 421)
+
+
+def test_prm_at_root_and_manual_client_redirect(client):
+    root = client.get("/.well-known/oauth-protected-resource").json()
+    assert root["resource"] == "http://localhost:8000/mcp"
+    assert root["authorization_servers"] == ["http://localhost:8000"]
+    # The pre-registered public client used by Grok's manual "Client ID" form, with its trailing-slash callback.
+    _, challenge = pkce()
+    r = client.get(
+        "/authorize",
+        params={
+            "response_type": "code",
+            "client_id": "grok",
+            "redirect_uri": "https://grok.com/connectors-oauth-exchange-code/",
+            "code_challenge": challenge,
+            "code_challenge_method": "S256",
+        },
+        follow_redirects=False,
+    )
+    assert r.status_code in (302, 307) and "/oauth/consent?request=" in r.headers["location"]
+    r = client.get(
+        "/authorize",
+        params={
+            "response_type": "code",
+            "client_id": "grok",
+            "redirect_uri": "https://grok.com.evil.example/cb",
+            "code_challenge": challenge,
+            "code_challenge_method": "S256",
+        },
+        follow_redirects=False,
+    )
+    assert r.status_code == 400

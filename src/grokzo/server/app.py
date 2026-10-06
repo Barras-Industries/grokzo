@@ -244,6 +244,21 @@ def create_app(settings: Settings, provider: Any | None = None) -> tuple[Any, Ap
             return JSONResponse({"status": "unhealthy"}, status_code=503)
         return JSONResponse({"status": "ok"})
 
+    @mcp.custom_route("/.well-known/oauth-protected-resource", methods=["GET"], include_in_schema=False)
+    async def prm_root(request: Request) -> Response:
+        # RFC 9728 puts this at /.well-known/oauth-protected-resource/mcp (served by the SDK); some clients only
+        # look at the root, so serve the same document here.
+        return JSONResponse(
+            {
+                "resource": s.mcp_url,
+                "authorization_servers": [s.public_url],
+                "scopes_supported": [SCOPE],
+                "bearer_methods_supported": ["header"],
+                "resource_name": "Grokzo (read-only Monzo)",
+            },
+            headers={"cache-control": "public, max-age=3600"},
+        )
+
     @mcp.custom_route("/health", methods=["GET"], include_in_schema=False)
     async def health(request: Request) -> Response:
         authz = request.headers.get("authorization", "")
