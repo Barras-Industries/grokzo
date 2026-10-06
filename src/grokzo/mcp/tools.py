@@ -124,7 +124,7 @@ def build_mcp(state: AppState, **server_kwargs: Any) -> MCPServer:
         )
         return txs, freshness
 
-    def coverage() -> dict:
+    def coverage() -> dict[str, Any]:
         st = state.db.stats()
         last = state.sync.last_sync()
         return {
@@ -133,7 +133,7 @@ def build_mcp(state: AppState, **server_kwargs: Any) -> MCPServer:
             "last_synced": last.isoformat(timespec="seconds") if last else None,
         }
 
-    def envelope(rng: periods.Range | None, freshness: dict, **body: Any) -> dict:
+    def envelope(rng: periods.Range | None, freshness: dict, **body: Any) -> dict[str, Any]:
         out: dict[str, Any] = {}
         if rng is not None:
             out["period"] = rng.to_dict()
@@ -152,14 +152,14 @@ def build_mcp(state: AppState, **server_kwargs: Any) -> MCPServer:
 
     # ------------------------------------------------------------------ tools
     @mcp.tool(annotations=RO)
-    async def get_accounts() -> dict:
+    async def get_accounts() -> dict[str, Any]:
         """List the user's Monzo accounts (personal, joint) with ids, type, owners and currency.
 
         Call this first if you need an account_id, or to say which accounts exist. Other tools default to all open
         accounts, so you rarely need to pass an id.
         """
 
-        async def run() -> dict:
+        async def run() -> dict[str, Any]:
             accs = await state.sync.accounts(include_closed=True)
             return envelope(
                 None,
@@ -183,7 +183,7 @@ def build_mcp(state: AppState, **server_kwargs: Any) -> MCPServer:
         return await call("get_accounts", run)
 
     @mcp.tool(annotations=RO)
-    async def get_balance(account_id: AccountId = None) -> dict:
+    async def get_balance(account_id: AccountId = None) -> dict[str, Any]:
         """Current balance of the user's account(s), live from Monzo.
 
         Use for "what's my balance", "how much money do I have", "how much have I spent today".
@@ -191,7 +191,7 @@ def build_mcp(state: AppState, **server_kwargs: Any) -> MCPServer:
         Monzo's own figure for today. With no account_id, returns every open account.
         """
 
-        async def run() -> dict:
+        async def run() -> dict[str, Any]:
             out = []
             for a in await accounts_for(account_id):
                 b = await state.provider.balance(a.id)
@@ -209,14 +209,14 @@ def build_mcp(state: AppState, **server_kwargs: Any) -> MCPServer:
         return await call("get_balance", run)
 
     @mcp.tool(annotations=RO)
-    async def get_pots(account_id: AccountId = None, include_deleted: bool = False) -> dict:
+    async def get_pots(account_id: AccountId = None, include_deleted: bool = False) -> dict[str, Any]:
         """List savings pots with their current balances and goals, live from Monzo.
 
         Use for "how much is in my pots", "how close am I to my savings goal". Returns each pot's name, balance,
         goal (if set) and a total across pots.
         """
 
-        async def run() -> dict:
+        async def run() -> dict[str, Any]:
             pots_out = []
             total = 0
             currency = "GBP"
@@ -254,7 +254,7 @@ def build_mcp(state: AppState, **server_kwargs: Any) -> MCPServer:
         limit: Annotated[int, Field(ge=1, le=200, description="Max transactions to return (newest first).")] = 50,
         include_declined: bool = False,
         include_pot_transfers: bool = True,
-    ) -> dict:
+    ) -> dict[str, Any]:
         """List transactions in a date range, newest first.
 
         Use for "what did I spend yesterday", "show me today's transactions". Default period is last_7_days.
@@ -264,7 +264,7 @@ def build_mcp(state: AppState, **server_kwargs: Any) -> MCPServer:
         aggregation tools instead.
         """
 
-        async def run() -> dict:
+        async def run() -> dict[str, Any]:
             rng = periods.resolve(period, from_date, to_date, tz, default="last_7_days")
             txs, fresh = await load(account_id, rng)
             f = an.Filter(include_declined=include_declined, include_internal=include_pot_transfers)
@@ -284,14 +284,14 @@ def build_mcp(state: AppState, **server_kwargs: Any) -> MCPServer:
     @mcp.tool(annotations=RO)
     async def get_transaction(
         transaction_id: Annotated[str, Field(pattern=r"^tx_[A-Za-z0-9]+$", description="A tx_... id.")],
-    ) -> dict:
+    ) -> dict[str, Any]:
         """Full detail for one transaction: merchant (name, category, address, website), counterparty, notes,
         tags, category splits, local currency amount, settlement time, payment scheme and metadata.
 
         Use after a list or search tool when the user asks about one specific payment.
         """
 
-        async def run() -> dict:
+        async def run() -> dict[str, Any]:
             t = state.db.transaction(transaction_id)
             if t is None:
                 t = await state.provider.transaction(transaction_id)
@@ -324,7 +324,7 @@ def build_mcp(state: AppState, **server_kwargs: Any) -> MCPServer:
         category: Annotated[str | None, Field(description="Monzo category, e.g. groceries, eating_out.")] = None,
         account_id: AccountId = None,
         limit: Annotated[int, Field(ge=1, le=200)] = 25,
-    ) -> dict:
+    ) -> dict[str, Any]:
         """Find transactions by merchant/text, amount, direction or category. Default period: all_time.
 
         Use for "find my last payment to JLCPCB", "how much have I spent at Amazon this month",
@@ -332,7 +332,7 @@ def build_mcp(state: AppState, **server_kwargs: Any) -> MCPServer:
         Returns `totals` across ALL matches (money_out is the spend at that merchant), plus the matches.
         """
 
-        async def run() -> dict:
+        async def run() -> dict[str, Any]:
             if not any([query, min_amount, max_amount, direction, category, period, from_date, to_date]):
                 raise ToolError("give at least a query, an amount bound, a direction, a category or a period")
             rng = periods.resolve(period, from_date, to_date, tz, default="all_time")
@@ -364,14 +364,14 @@ def build_mcp(state: AppState, **server_kwargs: Any) -> MCPServer:
         to_date: ToDate = None,
         account_id: AccountId = None,
         limit: Annotated[int, Field(ge=1, le=100)] = 15,
-    ) -> dict:
+    ) -> dict[str, Any]:
         """Total spending per merchant in a period, biggest first. Default period: this_month.
 
         Use for "where does my money go", "who did I spend most with last month", "top merchants".
         Each group has spent, refunded, net_spent and a transaction count.
         """
 
-        async def run() -> dict:
+        async def run() -> dict[str, Any]:
             rng = periods.resolve(period, from_date, to_date, tz)
             txs, fresh = await load(account_id, rng)
             return envelope(rng, fresh, **an.by_merchant(txs, tz, limit))
@@ -384,14 +384,14 @@ def build_mcp(state: AppState, **server_kwargs: Any) -> MCPServer:
         from_date: FromDate = None,
         to_date: ToDate = None,
         account_id: AccountId = None,
-    ) -> dict:
+    ) -> dict[str, Any]:
         """Total spending per Monzo category (groceries, eating_out, transport, bills, shopping, ...) in a
         period, biggest first. Default period: this_month. Split transactions are counted per split.
 
         Use for "what did I spend on restaurants last month", "how much on groceries this year".
         """
 
-        async def run() -> dict:
+        async def run() -> dict[str, Any]:
             rng = periods.resolve(period, from_date, to_date, tz)
             txs, fresh = await load(account_id, rng)
             return envelope(rng, fresh, **an.by_category(txs, tz))
@@ -402,11 +402,15 @@ def build_mcp(state: AppState, **server_kwargs: Any) -> MCPServer:
     async def monthly_cashflow(
         month: Annotated[str | None, Field(description="Calendar month YYYY-MM. Default: current month.")] = None,
         months: Annotated[
-            int, Field(ge=1, le=24, description="How many months to return, ending at `month`. Use 2 to compare "
-            "with the previous month.")
+            int,
+            Field(
+                ge=1,
+                le=24,
+                description="How many months to return, ending at `month`. Use 2 to compare with the previous month.",
+            ),
         ] = 1,
         account_id: AccountId = None,
-    ) -> dict:
+    ) -> dict[str, Any]:
         """Money in, money out and net per calendar month, with each month's top spending categories.
 
         Use for "how much did I spend this month", "did I save money last month", "compare this month with last
@@ -414,7 +418,7 @@ def build_mcp(state: AppState, **server_kwargs: Any) -> MCPServer:
         Pot transfers are reported separately and are not counted as in/out.
         """
 
-        async def run() -> dict:
+        async def run() -> dict[str, Any]:
             end = periods.month_range(month, tz)
             ranges = [end]
             for _ in range(months - 1):
@@ -456,18 +460,21 @@ def build_mcp(state: AppState, **server_kwargs: Any) -> MCPServer:
         ] = "debit",
         account_id: AccountId = None,
         limit: Annotated[int, Field(ge=1, le=50)] = 10,
-    ) -> dict:
+    ) -> dict[str, Any]:
         """The biggest individual transactions in a period. Default: biggest payments out this month.
 
         Use for "what are my biggest expenses this month", "largest purchases this year". Excludes declined
         payments and pot transfers.
         """
 
-        async def run() -> dict:
+        async def run() -> dict[str, Any]:
             rng = periods.resolve(period, from_date, to_date, tz)
             txs, fresh = await load(account_id, rng)
             return envelope(
-                rng, fresh, direction=direction, transactions=[an.tx_summary(t, tz) for t in an.largest(txs, direction, limit)]
+                rng,
+                fresh,
+                direction=direction,
+                transactions=[an.tx_summary(t, tz) for t in an.largest(txs, direction, limit)],
             )
 
         return await call("largest_transactions", run)
@@ -478,7 +485,7 @@ def build_mcp(state: AppState, **server_kwargs: Any) -> MCPServer:
             bool, Field(description="Also list recurring payments that seem to have stopped.")
         ] = False,
         account_id: AccountId = None,
-    ) -> dict:
+    ) -> dict[str, Any]:
         """Best-effort list of recurring payments (subscriptions, bills, memberships, standing orders) detected
         from payment history: cadence (weekly/monthly/quarterly/yearly), typical amount, estimated monthly cost,
         last paid and next expected date.
@@ -488,7 +495,7 @@ def build_mcp(state: AppState, **server_kwargs: Any) -> MCPServer:
         that `confidence` is medium for irregular ones.
         """
 
-        async def run() -> dict:
+        async def run() -> dict[str, Any]:
             rng = periods.resolve("all_time", None, None, tz)
             txs, fresh = await load(account_id, rng)
             result = an.recurring(txs, tz, datetime.now(UTC).astimezone(tz).date())

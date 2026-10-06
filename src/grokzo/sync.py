@@ -83,9 +83,7 @@ class SyncService:
                 else:
                     newest = self.db.newest_transaction(acc.id)
                     since = (
-                        datetime.fromisoformat(newest[1]) - TRAILING_WINDOW
-                        if newest
-                        else started - timedelta(days=89)
+                        datetime.fromisoformat(newest[1]) - TRAILING_WINDOW if newest else started - timedelta(days=89)
                     )
                     # Monzo only serves 90 days after the first 5 minutes; never ask for more.
                     since = max(since, started - timedelta(days=89))

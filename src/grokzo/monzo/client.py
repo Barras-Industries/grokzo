@@ -30,7 +30,7 @@ log = logging.getLogger("grokzo.monzo")
 
 API = "https://api.monzo.com"
 AUTH = "https://auth.monzo.com/"
-TOKEN_SECRET = "monzo_tokens"
+TOKEN_SECRET = "monzo_tokens"  # noqa: S105 - a storage key name, not a secret
 PAGE_LIMIT = 100
 # Monzo returns 400 for windows longer than about a year; stay well inside it.
 HISTORY_WINDOW = timedelta(days=300)

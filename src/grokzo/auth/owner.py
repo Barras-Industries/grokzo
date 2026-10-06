@@ -214,7 +214,9 @@ class OwnerAuth:
         if not hmac.compare_digest(str(claims.get("nonce", "")), st["n"]):
             raise PermissionError("login nonce mismatch")
         email = str(claims.get("email") or "").lower()
-        if self.oidc.allowed_emails and (email not in self.oidc.allowed_emails or not claims.get("email_verified", True)):
+        if self.oidc.allowed_emails and (
+            email not in self.oidc.allowed_emails or not claims.get("email_verified", True)
+        ):
             raise PermissionError("this account is not the owner of this Grokzo")
         if self.oidc.required_role:
             at_key = self._jwks.get_signing_key_from_jwt(tok["access_token"]).key

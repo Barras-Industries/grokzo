@@ -43,6 +43,7 @@ class Settings:
     oidc_allowed_emails: tuple[str, ...] = ()
     oidc_required_role: str | None = None
     health_token: str | None = None
+    trust_proxy_headers: bool = False
 
     @property
     def is_https(self) -> bool:
@@ -85,7 +86,9 @@ def load(env: dict[str, str] | None = None) -> Settings:
         raise ConfigError("GROKZO_SECRET_KEY must be set (at least 32 characters; `grokzo gen-secrets`)")
     oidc_issuer = get("GROKZO_OIDC_ISSUER")
     oidc_client_id = get("GROKZO_OIDC_CLIENT_ID")
-    oidc_emails = tuple(v.strip().lower() for v in (get("GROKZO_OIDC_ALLOWED_EMAILS", "") or "").split(",") if v.strip())
+    oidc_emails = tuple(
+        v.strip().lower() for v in (get("GROKZO_OIDC_ALLOWED_EMAILS", "") or "").split(",") if v.strip()
+    )
     oidc_role = get("GROKZO_OIDC_REQUIRED_ROLE")
     if oidc_issuer:
         if not oidc_issuer.startswith("https://"):
@@ -93,7 +96,9 @@ def load(env: dict[str, str] | None = None) -> Settings:
         if not oidc_client_id:
             raise ConfigError("GROKZO_OIDC_CLIENT_ID is required with GROKZO_OIDC_ISSUER")
         if not oidc_emails and not oidc_role:
-            raise ConfigError("set GROKZO_OIDC_ALLOWED_EMAILS and/or GROKZO_OIDC_REQUIRED_ROLE, or anyone in the IdP is owner")
+            raise ConfigError(
+                "set GROKZO_OIDC_ALLOWED_EMAILS and/or GROKZO_OIDC_REQUIRED_ROLE, or anyone in the IdP is owner"
+            )
     owner_password = get("GROKZO_OWNER_PASSWORD")
     if owner_password is not None and len(owner_password) < 16:
         raise ConfigError("GROKZO_OWNER_PASSWORD must be at least 16 characters (`grokzo gen-secrets`)")
@@ -138,4 +143,5 @@ def load(env: dict[str, str] | None = None) -> Settings:
         oidc_allowed_emails=oidc_emails,
         oidc_required_role=oidc_role,
         health_token=health_token,
+        trust_proxy_headers=(get("GROKZO_TRUST_PROXY_HEADERS", "0") or "0").lower() in ("1", "true", "yes"),
     )

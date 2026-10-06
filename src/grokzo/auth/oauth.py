@@ -93,7 +93,7 @@ class OwnerOAuthProvider:
             client_id=PUBLIC_CLIENT_ID,
             client_name="Grok (pre-registered)",
             redirect_uris=list(self.allowed_redirect_uris),  # type: ignore[arg-type]
-            token_endpoint_auth_method="none",
+            token_endpoint_auth_method="none",  # noqa: S106 - public client, PKCE only
             grant_types=["authorization_code", "refresh_token"],
             response_types=["code"],
             scope=SCOPE,
@@ -189,9 +189,7 @@ class OwnerOAuthProvider:
     async def load_authorization_code(
         self, client: OAuthClientInformationFull, authorization_code: str
     ) -> AuthorizationCode | None:
-        rows = self.db.query(
-            "SELECT data, expires_at FROM oauth_codes WHERE code_hash = ?", (_h(authorization_code),)
-        )
+        rows = self.db.query("SELECT data, expires_at FROM oauth_codes WHERE code_hash = ?", (_h(authorization_code),))
         if not rows:
             return None
         d = json.loads(rows[0]["data"])

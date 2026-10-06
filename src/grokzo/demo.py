@@ -76,7 +76,12 @@ class DemoProvider:
 
     async def balance(self, account_id: str) -> models.Balance:
         if account_id == ACCOUNT_ID:
-            d = {"balance": 184_233, "total_balance": 184_233 + 612_500 + 95_000, "currency": "GBP", "spend_today": -1_240}
+            d = {
+                "balance": 184_233,
+                "total_balance": 184_233 + 612_500 + 95_000,
+                "currency": "GBP",
+                "spend_today": -1_240,
+            }
         elif account_id == JOINT_ID:
             d = {"balance": 52_310, "total_balance": 52_310, "currency": "GBP", "spend_today": 0}
         else:
@@ -88,9 +93,33 @@ class DemoProvider:
             return []
         created = (self.today - timedelta(days=400)).isoformat() + "T10:00:00Z"
         raw = [
-            {"id": "pot_demo_rainy", "name": "Rainy day", "balance": 612_500, "currency": "GBP", "type": "flexible_savings", "goal_amount": 1_000_000, "created": created, "deleted": False},
-            {"id": "pot_demo_bills", "name": "Bills", "balance": 95_000, "currency": "GBP", "type": "default", "created": created, "deleted": False},
-            {"id": "pot_demo_old", "name": "Old holiday", "balance": 0, "currency": "GBP", "created": created, "deleted": True},
+            {
+                "id": "pot_demo_rainy",
+                "name": "Rainy day",
+                "balance": 612_500,
+                "currency": "GBP",
+                "type": "flexible_savings",
+                "goal_amount": 1_000_000,
+                "created": created,
+                "deleted": False,
+            },
+            {
+                "id": "pot_demo_bills",
+                "name": "Bills",
+                "balance": 95_000,
+                "currency": "GBP",
+                "type": "default",
+                "created": created,
+                "deleted": False,
+            },
+            {
+                "id": "pot_demo_old",
+                "name": "Old holiday",
+                "balance": 0,
+                "currency": "GBP",
+                "created": created,
+                "deleted": True,
+            },
         ]
         return [mapper.pot(account_id, p) for p in raw]
 
@@ -123,8 +152,17 @@ def _generate(today: date, seed: int) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     n = 0
 
-    def tx(day: date, amount: int, merchant: str | None = None, *, hour: int = 12, desc: str | None = None,
-           category: str | None = None, account: str = ACCOUNT_ID, **extra: Any) -> None:
+    def tx(
+        day: date,
+        amount: int,
+        merchant: str | None = None,
+        *,
+        hour: int = 12,
+        desc: str | None = None,
+        category: str | None = None,
+        account: str = ACCOUNT_ID,
+        **extra: Any,
+    ) -> None:
         nonlocal n
         if day > today:
             return
@@ -133,41 +171,72 @@ def _generate(today: date, seed: int) -> list[dict[str, Any]]:
         m = None
         if merchant:
             mid, name, cat, emoji = _MERCHANTS[merchant]
-            m = {"id": mid, "group_id": mid.replace("merch", "grp"), "name": name, "category": cat, "emoji": emoji,
-                 "logo": "", "address": {"city": "London", "country": "GBR"}, "online": merchant in ("amazon", "netflix", "spotify", "icloud", "jlcpcb", "github", "trainline")}
+            m = {
+                "id": mid,
+                "group_id": mid.replace("merch", "grp"),
+                "name": name,
+                "category": cat,
+                "emoji": emoji,
+                "logo": "",
+                "address": {"city": "London", "country": "GBR"},
+                "online": merchant in ("amazon", "netflix", "spotify", "icloud", "jlcpcb", "github", "trainline"),
+            }
         settled = "" if (today - day).days < 1 else (created + timedelta(days=1)).isoformat().replace("+00:00", "Z")
-        out.append({
-            "id": f"tx_demo{n:08d}",
-            "account_id": account,
-            "amount": amount,
-            "currency": "GBP",
-            "local_amount": extra.pop("local_amount", amount),
-            "local_currency": extra.pop("local_currency", "GBP"),
-            "created": created.isoformat().replace("+00:00", "Z"),
-            "settled": settled,
-            "description": desc or (m["name"].upper() if m else "TRANSFER"),
-            "category": category or (m["category"] if m else "general"),
-            "merchant": m,
-            "notes": extra.pop("notes", ""),
-            "metadata": extra.pop("metadata", {}),
-            "is_load": extra.pop("is_load", False),
-            "scheme": extra.pop("scheme", "mastercard" if m else "payport_faster_payments"),
-            "counterparty": extra.pop("counterparty", {}),
-            **extra,
-        })
+        out.append(
+            {
+                "id": f"tx_demo{n:08d}",
+                "account_id": account,
+                "amount": amount,
+                "currency": "GBP",
+                "local_amount": extra.pop("local_amount", amount),
+                "local_currency": extra.pop("local_currency", "GBP"),
+                "created": created.isoformat().replace("+00:00", "Z"),
+                "settled": settled,
+                "description": desc or (m["name"].upper() if m else "TRANSFER"),
+                "category": category or (m["category"] if m else "general"),
+                "merchant": m,
+                "notes": extra.pop("notes", ""),
+                "metadata": extra.pop("metadata", {}),
+                "is_load": extra.pop("is_load", False),
+                "scheme": extra.pop("scheme", "mastercard" if m else "payport_faster_payments"),
+                "counterparty": extra.pop("counterparty", {}),
+                **extra,
+            }
+        )
 
     start = today - timedelta(days=430)
     d = start
     while d <= today:
         dom, dow = d.day, d.weekday()
         if dom == 25:
-            tx(d, 385_000, desc="ACME ENGINEERING LTD SALARY", category="income", hour=6,
-               counterparty={"name": "Acme Engineering Ltd"}, scheme="bacs")
-            tx(d, -50_000, desc="pot_demo_rainy", category="savings", hour=7, metadata={"pot_id": "pot_demo_rainy"},
-               scheme="uk_retail_pot")
+            tx(
+                d,
+                385_000,
+                desc="ACME ENGINEERING LTD SALARY",
+                category="income",
+                hour=6,
+                counterparty={"name": "Acme Engineering Ltd"},
+                scheme="bacs",
+            )
+            tx(
+                d,
+                -50_000,
+                desc="pot_demo_rainy",
+                category="savings",
+                hour=7,
+                metadata={"pot_id": "pot_demo_rainy"},
+                scheme="uk_retail_pot",
+            )
         if dom == 1:
-            tx(d, -145_000, desc="RENT", category="bills", hour=8, counterparty={"name": "Landlord Lettings Ltd"},
-               scheme="payport_faster_payments")
+            tx(
+                d,
+                -145_000,
+                desc="RENT",
+                category="bills",
+                hour=8,
+                counterparty={"name": "Landlord Lettings Ltd"},
+                scheme="payport_faster_payments",
+            )
             tx(d, -40_000, account=JOINT_ID, desc="Household", category="transfers", hour=8)
         if dom == 3:
             tx(d, -1_899, "netflix", hour=4)
@@ -193,8 +262,14 @@ def _generate(today: date, seed: int) -> list[dict[str, Any]]:
         if rng.random() < 0.02:
             tx(d, -rng.randint(3_000, 12_000), "trainline", hour=10)
         if dom == 11 and d.month % 2 == 0:
-            tx(d, -rng.randint(2_100, 18_700), "jlcpcb", hour=15, local_amount=-rng.randint(2_500, 22_000),
-               local_currency="USD")
+            tx(
+                d,
+                -rng.randint(2_100, 18_700),
+                "jlcpcb",
+                hour=15,
+                local_amount=-rng.randint(2_500, 22_000),
+                local_currency="USD",
+            )
         d += timedelta(days=1)
 
     # A few memorable one-offs.
