@@ -141,7 +141,9 @@ def test_code_cannot_be_replayed_or_used_without_verifier(client):
     page = client.get(consent)
     rid = consent.split("request=")[1]
     csrf = page.text.split('name="csrf" value="')[1].split('"')[0]
-    r = client.post("/oauth/consent", data={"request": rid, "csrf": csrf, "decision": "approve"}, follow_redirects=False)
+    r = client.post(
+        "/oauth/consent", data={"request": rid, "csrf": csrf, "decision": "approve"}, follow_redirects=False
+    )
     code = r.headers["location"].split("code=")[1].split("&")[0]
     base = {"grant_type": "authorization_code", "code": code, "redirect_uri": GROK_REDIRECT, "client_id": client_id}
     assert client.post("/token", data={**base, "code_verifier": "wrong" * 10}).status_code == 400
