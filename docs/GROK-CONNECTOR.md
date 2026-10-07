@@ -47,8 +47,9 @@ From xAI's connector docs (https://docs.x.ai/grok/connectors):
    - open `/authorize` in your browser with PKCE (`S256`).
 6. **What you see.** Your browser lands on Grokzo:
    - a sign-in page (passphrase), or a redirect to your identity provider if single sign-on is configured;
-   - then the **Approve connection** page, which names the client and the site it returns to (`grok.com`), and lists
-     what it can and cannot do. Press **Approve** only if you just started this connection.
+   - then the **Approve read access** page, which names the requesting client, shows its registered return address,
+     lists what the connection allows and does not allow, and says that tool results are sent to Grok. Press
+     **Allow read access** only if you started this connection in Grok.
 7. Grok exchanges the code at `/token` and lists the tools. Ask "What's my Monzo balance?" to check.
 
 ### If the form asks for a Client ID instead
@@ -158,13 +159,13 @@ The real acceptance test is Grok answering from real data, not MCP Inspector. Re
 | 1 | `https://<host>/healthz` returns ok from outside the network | |
 | 2 | grok.com: New Connector → Custom with the `/mcp` URL is accepted | |
 | 3 | Grok performs discovery and registration (log shows `POST /register 201`) | |
-| 4 | Which redirect URI Grok registered (copy from the consent page "returns to" and the log) | |
-| 5 | Sign-in page, then Approve page, appear; Approve returns to Grok | |
+| 4 | Which redirect URI Grok registered (copy from the consent page "Return address" and the log) | |
+| 5 | Sign-in page, then the Approve read access page, appear; Allow read access returns to Grok | |
 | 6 | Grok lists 11 Grokzo tools | |
 | 7 | "What's my Monzo balance?" matches the Monzo app | |
 | 8 | "What did I spend yesterday?" calls `get_transactions` with `period=yesterday` and matches the app | |
 | 9 | "How much have I spent at Amazon this month?" calls `search_transactions` and the total matches | |
-| 10 | "Which subscriptions am I paying for?" gives a sensible list | |
+| 10 | "Which payments look like recurring subscriptions?" gives a sensible list, described as an estimate | |
 | 11 | After an hour, Grok still works (refresh token flow) | |
 | 12 | Deny on the consent page leaves Grok without access | |
 | 13 | Grok Bot connects (OAuth or header) and answers one question | |

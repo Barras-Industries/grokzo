@@ -39,9 +39,7 @@ dt{font:500 .75rem/1.6 ui-monospace,monospace;text-transform:uppercase;color:var
 footer{margin-top:3rem;font-size:.8rem;color:var(--subtle)}
 """
 
-FOOTER = (
-    "Grokzo is an independent project and is not affiliated with, endorsed by, or sponsored by Monzo Bank Ltd or xAI."
-)
+FOOTER = "Grokzo is an independent open-source project. Not affiliated with or endorsed by Monzo or xAI."
 
 
 def page(title: str, body: str, status_note: str = "") -> str:
@@ -71,24 +69,29 @@ def login_page(next_path: str, error: str | None = None, blocked: bool = False) 
     return page("Sign in", f"<h1>Sign in</h1><p>Only the owner of this Grokzo can continue.</p>{err}{form}")
 
 
-def consent_page(client_name: str, redirect_host: str, request_id: str, csrf: str, owner: str) -> str:
+def consent_page(client_name: str, redirect_uri: str, request_id: str, csrf: str, signed_in_as: str) -> str:
     return page(
-        "Approve connection",
-        f"""<h1>Approve connection</h1>
+        "Approve read access",
+        f"""<h1>Approve read access</h1>
 <div class="card">
 <p class="label">Requested by</p>
-<p><strong>{escape(client_name)}</strong><br><span class="label">returns to {escape(redirect_host)}</span></p>
-<p class="label">It will be able to</p>
-<ul><li>read your Monzo accounts, balances and pots</li>
-<li>read and search your transactions</li></ul>
-<p class="label">It will not be able to</p>
-<ul><li>move money, pay anyone, or touch your pots</li><li>change anything in Monzo</li></ul>
+<p><strong>{escape(client_name)}</strong></p>
+<p class="label">Return address</p>
+<p><code>{escape(redirect_uri)}</code></p>
+<p class="label">Grok will be able to</p>
+<ul><li>Read your Monzo accounts, balances and pots.</li>
+<li>Read and search your transactions.</li></ul>
+<p class="label">This connection does not allow</p>
+<ul><li>Payments or transfers, including pot deposits and withdrawals.</li>
+<li>Changes to your Monzo account or transactions.</li></ul>
 </div>
-<p>Signed in as <strong>{escape(owner)}</strong>. Approve only if you just started connecting Grokzo in Grok.</p>
+<p>Approving gives Grok access to the read tools listed above. Financial data returned by those tools will be sent to
+Grok for processing.</p>
+<p>Signed in as <strong>{escape(signed_in_as)}</strong>. Approve only if you started this connection in Grok.</p>
 <form method="post" action="/oauth/consent" class="row">
 <input type="hidden" name="request" value="{escape(request_id)}">
 <input type="hidden" name="csrf" value="{escape(csrf)}">
-<button type="submit" name="decision" value="approve">Approve</button>
+<button type="submit" name="decision" value="approve">Allow read access</button>
 <button type="submit" name="decision" value="deny" class="secondary">Deny</button>
 </form>""",
     )

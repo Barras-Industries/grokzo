@@ -13,7 +13,7 @@ Grokzo is a small, read-only MCP server that sits between your Monzo account and
 - "What did I spend money on yesterday?"
 - "How much have I spent at Amazon this month?"
 - "Find the last time I paid JLCPCB."
-- "Which subscriptions am I still paying for?"
+- "Which payments look like recurring subscriptions?"
 - "Compare spending this month with last month."
 - "Show me transactions over £100."
 - "How much money is in my pots?"
@@ -69,7 +69,7 @@ More in [docs/assets/](docs/assets/): `landing-phone.png`, `landing-dark.png`, `
   transaction it sees is stored in SQLite and kept, so history survives Monzo's 90-day limit.
 - **Grokzo → Grok.** Grokzo is a remote MCP server at `https://<your-host>/mcp` (Streamable HTTP). Grok connects as a
   custom connector using OAuth (dynamic client registration and PKCE). The authorisation step is a page on your
-  Grokzo that only you can pass: you sign in, then press Approve.
+  Grokzo that only you can pass: you sign in, then press **Allow read access**.
 - **Bank-neutral core.** The MCP tools never see Monzo JSON. They work on a small bank-neutral model, so the Monzo
   adapter could later be swapped for an Open Banking provider without touching the MCP layer.
 
@@ -104,10 +104,12 @@ Periods are calendar dates in `Europe/London` (configurable): `today`, `yesterda
   exchange, and refuses everything else (pot deposits and withdrawals, transaction edits, feed items, webhooks,
   attachments) before a request leaves the process. Tests enforce this.
 - **Only you can connect a client.** Anyone may register an OAuth client, but an authorisation code is only issued
-  after the owner signs in (passphrase, or single sign-on with your own OIDC provider) and presses Approve. Redirect
+  after the owner signs in (passphrase, or single sign-on with your own OIDC provider) and allows read access. Redirect
   URIs are restricted to Grok's and Grok Bot's.
 - **Secrets stay out of the repo and the logs.** Configuration is environment variables. Monzo tokens are encrypted
-  in the database with a key that lives only in the environment; OAuth tokens are stored as SHA-256 hashes. Logs
+  in the database with a key that lives only in the environment (they have to be decryptable, because Monzo needs
+  them on every request). Credentials Grokzo only checks (its own OAuth tokens and codes) are stored as SHA-256
+  hashes. Logs
   record method, path, status and tool name, never query strings, amounts, merchants or tokens.
 - **What Grok sees.** Tool results go to Grok (and so to xAI). That is the point, but it means your transactions
   leave your server when you ask about them. The exact fields are listed in

@@ -19,6 +19,16 @@ class ConfigError(ValueError):
     pass
 
 
+def _repo_url(v: str | None) -> str | None:
+    if not v:
+        return None
+    v = v.strip().rstrip("/")
+    u = urlparse(v)
+    if u.scheme != "https" or not u.netloc or any(c in v for c in "\"'<> "):
+        raise ConfigError("GROKZO_REPO_URL must be a plain https:// URL")
+    return v
+
+
 def _client_ip_header(v: str | None) -> str | None:
     if not v:
         return None
@@ -52,6 +62,7 @@ class Settings:
     oidc_allowed_emails: tuple[str, ...] = ()
     oidc_required_role: str | None = None
     health_token: str | None = None
+    repo_url: str | None = None  # public source repository, shown on the landing page once published
     client_ip_header: str | None = None  # "x-forwarded-for" (right-most entry) or "cf-connecting-ip"
 
     @property
@@ -153,4 +164,5 @@ def load(env: dict[str, str] | None = None) -> Settings:
         oidc_required_role=oidc_role,
         health_token=health_token,
         client_ip_header=_client_ip_header(get("GROKZO_CLIENT_IP_HEADER")),
+        repo_url=_repo_url(get("GROKZO_REPO_URL")),
     )

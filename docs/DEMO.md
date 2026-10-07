@@ -12,7 +12,7 @@ In `docs/assets/`:
 | --- | --- |
 | `landing-desktop.png`, `landing-phone.png`, `landing-dark.png` | The landing page |
 | `page-login.png` | Owner sign-in |
-| `page-consent.png` | The Approve connection page Grok sends you to |
+| `page-consent.png` | The Approve read access page Grok sends you to |
 | `page-monzo.png` | The Monzo connection page in demo mode |
 
 Still to record: `demo.gif` (or a short video) of Grok answering questions.
@@ -47,7 +47,7 @@ businesses used as fictional examples; the person, amounts and accounts are inve
    Tesco and Trainline with a total.
 4. Ask: **"How much have I spent at Amazon this month?"** (`search_transactions`)
 5. Ask: **"Find my last payment to JLCPCB."** (`search_transactions`; note the USD amount)
-6. Ask: **"Which subscriptions am I paying for, and what do they cost a month?"** (`recurring_payments`)
+6. Ask: **"Which payments look like recurring subscriptions?"** (`recurring_payments`)
 7. Ask: **"Compare my spending this month with last month."** (`monthly_cashflow`, `months=2`)
 8. Optional: show the tool-call panel so viewers see Grok calling Grokzo.
 
