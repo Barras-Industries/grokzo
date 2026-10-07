@@ -1,0 +1,15 @@
+{
+	admin off
+}
+
+{$GROKZO_DOMAIN} {
+	encode zstd gzip
+	# Caddy sets X-Forwarded-For; Grokzo trusts it because only Caddy can reach the app.
+	reverse_proxy grokzo:8000 {
+		header_up -CF-Connecting-IP
+	}
+	log {
+		# Caddy access logs include query strings (OAuth codes); keep them off. Grokzo logs paths only.
+		output discard
+	}
+}
