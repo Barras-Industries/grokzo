@@ -135,6 +135,9 @@ def load(env: dict[str, str] | None = None) -> Settings:
 
     extra_redirects = tuple(v.strip() for v in (get("GROKZO_EXTRA_REDIRECT_URIS", "") or "").split(",") if v.strip())
     demo = (get("GROKZO_DEMO", "0") or "0").lower() in ("1", "true", "yes")
+    if demo and (get("MONZO_CLIENT_ID") or get("MONZO_CLIENT_SECRET")):
+        # Never let demo mode silently coexist with real bank credentials.
+        raise ConfigError("GROKZO_DEMO=1 must not be combined with MONZO_CLIENT_ID/MONZO_CLIENT_SECRET; remove one")
     try:
         tz = ZoneInfo(get("GROKZO_TIMEZONE", "Europe/London") or "Europe/London")
     except Exception as ex:

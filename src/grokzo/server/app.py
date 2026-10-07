@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import hmac
 import logging
+import os
 import time
 from collections import deque
 from datetime import UTC, datetime, timedelta
@@ -572,6 +573,8 @@ async def health_report(state: AppState) -> dict[str, Any]:
     return {
         "status": "ok" if db_ok and monzo.get("healthy") else "degraded",
         "version": state.version,
+        "build_commit": os.environ.get("GROKZO_BUILD_COMMIT", "unknown"),
+        "mode": "demo" if state.settings.demo else "monzo",
         "monzo": monzo,
         "sync": {
             "last_success": last.isoformat(timespec="seconds") if last else None,
