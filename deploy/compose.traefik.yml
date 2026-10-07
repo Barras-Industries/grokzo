@@ -4,7 +4,10 @@
 name: grokzo
 services:
   grokzo:
-    build: ..
+    build:
+      context: ..
+      args:
+        GROKZO_BUILD_COMMIT: ${GROKZO_BUILD_COMMIT:-unknown}
     image: grokzo:local
     restart: unless-stopped
     env_file: ../.env

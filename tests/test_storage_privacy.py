@@ -104,3 +104,17 @@ def test_logs_contain_no_financial_data_or_tokens(client, caplog):
     for needle in ("Netflix", "JLCPCB", "jlcpcb", "Tesco", "1842.33", "£", STATIC, "SECRETCODE", "Acme"):
         assert needle not in text, needle
     assert "tool=search_transactions" in text  # tool names and timings are logged
+
+
+def test_demo_mode_refuses_real_monzo_credentials(tmp_path):
+    with pytest.raises(config.ConfigError) as e:
+        config.load(env(tmp_path, MONZO_CLIENT_ID="oauth2client_x", MONZO_CLIENT_SECRET="y" * 20))
+    assert "GROKZO_DEMO" in str(e.value)
+
+
+def test_health_reports_mode_and_build(client, monkeypatch):
+    monkeypatch.setenv("GROKZO_BUILD_COMMIT", "abc1234")
+    body = client.get("/health", headers={"authorization": f"Bearer {STATIC}"}).json()
+    assert body["mode"] == "demo" and body["build_commit"] == "abc1234"
+    assert body["auth"]["owner_login"] == "passphrase"
+    assert body["auth"]["static_tokens_configured"] == 1

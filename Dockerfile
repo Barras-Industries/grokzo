@@ -9,6 +9,9 @@ COPY src ./src
 RUN uv sync --locked --no-dev
 
 FROM python:3.13-slim-trixie
+ARG GROKZO_BUILD_COMMIT=unknown
+ENV GROKZO_BUILD_COMMIT=$GROKZO_BUILD_COMMIT
+LABEL org.opencontainers.image.revision=$GROKZO_BUILD_COMMIT
 RUN useradd --system --uid 10001 --home-dir /app --shell /usr/sbin/nologin grokzo \
     && mkdir -p /data && chown grokzo /data
 WORKDIR /app

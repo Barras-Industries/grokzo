@@ -62,22 +62,29 @@ The volume `grokzo-data` is mounted at `/data`; the database is `/data/grokzo.sq
 - Monzo access and refresh tokens, encrypted with a key derived from `GROKZO_SECRET_KEY`;
 - OAuth client registrations, and SHA-256 hashes of Grokzo's own access and refresh tokens.
 
-Back up with SQLite's online backup, then encrypt the copy before it leaves the machine:
+Use `scripts/backup.sh`. It takes a consistent online copy with SQLite's backup API and encrypts it with
+[age](https://age-encryption.org/) to a **public** key, so the server can write backups but cannot read them:
 
 ```bash
-docker compose exec grokzo python -c \
-  "import sqlite3; s=sqlite3.connect('/data/grokzo.sqlite3'); d=sqlite3.connect('/data/backup.sqlite3'); s.backup(d); d.close()"
-docker compose cp grokzo:/data/backup.sqlite3 ./grokzo-$(date +%F).sqlite3
-docker compose exec grokzo rm /data/backup.sqlite3
-gpg --symmetric --cipher-algo AES256 grokzo-$(date +%F).sqlite3 && shred -u grokzo-$(date +%F).sqlite3
+apt-get install -y age
+age-keygen -o grokzo-backup.key          # do this on YOUR machine; keep the key off the server
+age-keygen -y grokzo-backup.key > /etc/grokzo-backup.pub   # copy only the public line to the server
+scripts/backup.sh grokzo-grokzo-1 /var/backups/grokzo /etc/grokzo-backup.pub 30   # container, dir, recipient, keep days
 ```
 
-Run it daily from cron if you care about history. Keep `GROKZO_SECRET_KEY` **separately** (a password manager):
-without it the Monzo tokens in a backup cannot be decrypted (you would just reconnect Monzo), and with it plus the
-backup someone could use your Monzo token. The transaction history in the backup is not encrypted by Grokzo, so the
-backup itself must be.
+Run it daily (cron or a systemd timer) and copy the `.age` files off the machine. Test a restore regularly, on your
+own machine:
 
-Restore: stop the stack, copy the decrypted file into the volume as `/data/grokzo.sqlite3`, start.
+```bash
+scripts/backup.sh --verify grokzo-<stamp>.sqlite3.age grokzo-backup.key   # prints integrity=ok and the date range
+```
+
+Keep `GROKZO_SECRET_KEY` **separately** (a password manager): without it the Monzo tokens in a backup cannot be
+decrypted (you would just reconnect Monzo), and with it plus a decrypted backup someone could use your Monzo token.
+The transaction history is not encrypted by Grokzo inside the database, which is why the backup is.
+
+Restore: decrypt with `age -d -i grokzo-backup.key`, stop the stack, copy the file into the volume as
+`/data/grokzo.sqlite3`, start.
 
 ## Health and monitoring
 
@@ -91,8 +98,12 @@ Restore: stop the stack, copy the decrypted file into the volume as `/data/grokz
 ## Updates
 
 ```bash
-cd /opt/grokzo && git pull && docker compose up -d --build
+cd /opt/grokzo && git pull && GROKZO_BUILD_COMMIT=$(git rev-parse HEAD) docker compose up -d --build
 ```
+
+`GROKZO_BUILD_COMMIT` is baked into the image and shown as `build_commit` in `/health`, together with `mode`
+(`demo` or `monzo`) and the owner sign-in method, so you can check what is actually running against `main`.
+Grokzo refuses to start if `GROKZO_DEMO=1` is combined with Monzo credentials.
 
 The schema is created on start; there are no migrations yet (`meta.schema_version` = 1). Read the changelog in the
 pull request before updating.
