@@ -264,3 +264,62 @@ def test_client_ip_uses_only_the_configured_header():
     assert client_ip(scope, None) == "10.0.0.5"
     assert client_ip(scope, "x-forwarded-for") == "203.0.113.9"  # right-most: appended by our proxy
     assert client_ip(scope, "cf-connecting-ip") == "7.7.7.7"
+
+
+def test_landing_without_public_repo_says_so(client):
+    html = client.get("/").text
+    assert "Your Monzo account. Over MCP." in html
+    assert "{{" not in html
+    assert "not public yet" in html and "github.com" not in html
+    assert "Which payments look like recurring subscriptions?" in html
+    assert "not a confirmed list of subscriptions" in html
+    assert "does not mean your financial data stays on your server" in html
+    assert "hashed at rest" not in html and "by construction" not in html.lower()
+    assert "Not affiliated with or endorsed by Monzo or xAI." in html
+
+
+def test_landing_with_repo_links_it(tmp_path, demo_provider):
+    from conftest import env
+    from starlette.testclient import TestClient
+
+    from grokzo import config
+    from grokzo.server.app import create_app
+
+    s = config.load(env(tmp_path, GROKZO_REPO_URL="https://github.com/example/grokzo"))
+    app, _ = create_app(s, provider=demo_provider)
+    with TestClient(app, base_url="http://localhost:8000") as c:
+        html = c.get("/").text
+    assert 'href="https://github.com/example/grokzo"' in html
+    assert "https://github.com/example/grokzo/blob/main/docs/SECURITY.md" in html
+    assert "git clone https://github.com/example/grokzo.git" in html
+
+
+def test_bad_repo_url_rejected(tmp_path):
+    import pytest
+    from conftest import env
+
+    from grokzo import config
+
+    with pytest.raises(config.ConfigError):
+        config.load(env(tmp_path, GROKZO_REPO_URL='https://x.example/"><script>'))
+
+
+def test_consent_shows_client_return_address_and_signer(client):
+    client_id = register(client).json()["client_id"]
+    _, challenge = pkce()
+    r = client.get(
+        "/authorize",
+        params={
+            "response_type": "code",
+            "client_id": client_id,
+            "redirect_uri": GROK_REDIRECT,
+            "code_challenge": challenge,
+            "code_challenge_method": "S256",
+        },
+        follow_redirects=False,
+    )
+    owner_login(client)
+    html = client.get(r.headers["location"]).text
+    assert "Return address" in html and GROK_REDIRECT in html
+    assert "Grok" in html and "the owner (passphrase sign-in)" in html
+    assert "Allow read access" in html and "will be sent to\nGrok for processing" in html

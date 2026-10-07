@@ -96,7 +96,7 @@ def full_oauth(c: TestClient) -> dict[str, Any]:
     consent_url = r.headers["location"]
     assert owner_login(c, next_path=urlparse(consent_url).path + "?" + urlparse(consent_url).query).status_code == 303
     page = c.get(consent_url)
-    assert page.status_code == 200 and "Approve connection" in page.text
+    assert page.status_code == 200 and "Approve read access" in page.text
     rid = parse_qs(urlparse(consent_url).query)["request"][0]
     csrf = page.text.split('name="csrf" value="')[1].split('"')[0]
     r = c.post("/oauth/consent", data={"request": rid, "csrf": csrf, "decision": "approve"}, follow_redirects=False)

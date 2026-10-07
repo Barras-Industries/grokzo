@@ -49,7 +49,7 @@ screenshots.
 | 12 | Ask "Find my last payment to <a merchant you know>" | Correct date and amount |
 | 13 | Ask "How much money is in my pots?" | Matches the app's pots |
 | 14 | Ask "Compare spending this month with last month" | Two months, money in and out; this month marked partial |
-| 15 | Ask "Which subscriptions am I paying for?" | A plausible list; Grok notes it is inferred |
+| 15 | Ask "Which payments look like recurring subscriptions?" | A plausible list; Grok notes it is an estimate |
 | 16 | Wait over an hour, ask again | Still works (Grok refreshed its token) |
 | 17 | `docker compose logs grokzo` | Paths, statuses and tool names only; no amounts, merchants or tokens |
 | 18 | `grokzo revoke-all`, ask again | Grok loses access and must reconnect |

@@ -11,7 +11,6 @@ from datetime import UTC, datetime, timedelta
 from importlib import resources
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
 
 from mcp.server.auth.settings import AuthSettings, ClientRegistrationOptions, RevocationOptions
 from mcp.server.transport_security import TransportSecuritySettings
@@ -227,12 +226,11 @@ def create_app(settings: Settings, provider: Any | None = None) -> tuple[Any, Ap
         return None
 
     # ---------------------------------------------------------------- landing + health
+    landing_html = render_landing(s.repo_url)
+
     @mcp.custom_route("/", methods=["GET"], include_in_schema=False)
     async def landing(request: Request) -> Response:
-        index = STATIC / "index.html"
-        if index.exists():
-            return FileResponse(index, headers={"cache-control": "public, max-age=300"})
-        return HTMLResponse(pages.message_page("Grokzo", "Read-only Monzo over MCP."))
+        return HTMLResponse(landing_html, headers={"cache-control": "public, max-age=300"})
 
     @mcp.custom_route("/assets/{name:path}", methods=["GET"], include_in_schema=False)
     async def assets(request: Request) -> Response:
@@ -349,10 +347,10 @@ def create_app(settings: Settings, provider: Any | None = None) -> tuple[Any, Ap
             return HTMLResponse(
                 pages.consent_page(
                     p.client_name or p.client_id,
-                    urlparse(p.redirect_uri).netloc,
+                    p.redirect_uri,  # already checked against the allowlist and the client's registration
                     rid,
                     owner.csrf_token(cookie, f"consent:{rid}"),
-                    sess.get("sub", "owner"),
+                    sess.get("sub", "owner") if owner.mode == "oidc" else "the owner (passphrase sign-in)",
                 )
             )
         form = await request.form()
@@ -429,6 +427,34 @@ def create_app(settings: Settings, provider: Any | None = None) -> tuple[Any, Ap
         host=s.host,
     )
     return EdgeMiddleware(app, state), state
+
+
+def render_landing(repo_url: str | None) -> str:
+    """Fill the landing page's source-code slots. Until a public repository exists, say so instead of linking."""
+    from html import escape
+
+    html = (STATIC / "index.html").read_text(encoding="utf-8")
+    if repo_url:
+        r = escape(repo_url, quote=True)
+        values = {
+            "CODE_URL": r,
+            "REPO_CLONE": r + ".git",
+            "SOURCE_LINE": "Self-hosted. SQLite-backed. MIT licensed. Source code and setup instructions on "
+            f'<a href="{r}">GitHub</a>.',
+            "SECURITY_DOC_ITEM": f'See the <a href="{r}/blob/main/docs/SECURITY.md">security documentation</a> '
+            "for credential storage, logging and limitations.",
+        }
+    else:
+        values = {
+            "CODE_URL": "#source",
+            "REPO_CLONE": "&lt;repository not yet published&gt;",
+            "SOURCE_LINE": "Self-hosted. SQLite-backed. MIT licensed. The source repository is not public yet.",
+            "SECURITY_DOC_ITEM": "Credential storage, logging and limitations are described in the security "
+            "documentation in the source repository (not public yet).",
+        }
+    for key, value in values.items():
+        html = html.replace("{{" + key + "}}", value)
+    return html
 
 
 def _normalise_bearer(scope: Scope) -> Scope:

@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Grokzo · Your bank account, as an MCP</title>
-<meta name="description" content="Grokzo is a small, read-only, open-source MCP server that lets Grok answer questions about your own Monzo account.">
+<title>Grokzo · Your Monzo account, over MCP</title>
+<meta name="description" content="Grokzo is an open-source MCP server you run yourself. It exposes read-only tools so Grok can answer questions about your Monzo account.">
 <meta name="theme-color" content="#F5F3EC" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0A0A0A" media="(prefers-color-scheme: dark)">
-<meta property="og:title" content="Grokzo: your bank account, as an MCP">
-<meta property="og:description" content="Connect Monzo to Grok. Read-only. Open source. Built because I wanted it.">
+<meta property="og:title" content="Grokzo: your Monzo account, over MCP">
+<meta property="og:description" content="Connect Monzo to Grok and ask questions about your money. Read-only tools. Open source. Self-hosted.">
 <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
 <link rel="preload" href="/assets/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <style>
@@ -83,10 +83,10 @@ nav a{margin-left:.9rem}.hero{padding-top:3rem;padding-bottom:2.5rem}}
 <main id="main">
 <div class="wrap hero">
   <p class="label">Monzo → MCP → Grok</p>
-  <h1>Your bank account, as an MCP.</h1>
-  <p class="lede">Connect Monzo to Grok, then ask about your own money in plain English. Grokzo is a small open-source server you run yourself. It can read; it cannot move a penny.</p>
+  <h1>Your Monzo account. Over MCP.</h1>
+  <p class="lede">Connect Monzo to Grok and ask questions about your money. Grokzo is an open-source MCP server you run yourself. It exposes tools for reading balances, searching transactions and summarising spending—not making payments or moving money.</p>
   <div class="pills" aria-label="Key facts"><span class="pill">Read-only</span><span class="pill">Open source</span><span class="pill">Self-hosted</span><span class="pill">Built because I wanted it</span></div>
-  <div class="row"><a class="btn" href="#source">Get the code</a><a class="btn ghost" href="#how">How it works</a></div>
+  <div class="row"><a class="btn" href="{{CODE_URL}}">Get the code</a><a class="btn ghost" href="#how">How it works</a></div>
 </div>
 
 <section aria-labelledby="ask"><div class="wrap">
@@ -95,54 +95,56 @@ nav a{margin-left:.9rem}.hero{padding-top:3rem;padding-bottom:2.5rem}}
   <ul class="qs">
     <li>What did I spend yesterday?<span>get_transactions · yesterday</span></li>
     <li>How much did I spend at Amazon last month?<span>search_transactions · last_month</span></li>
-    <li>Which subscriptions am I still paying for?<span>recurring_payments</span></li>
-    <li>How much is actually available after my regular bills?<span>get_balance + recurring_payments</span></li>
+    <li>Which payments look like recurring subscriptions?<span>recurring_payments</span></li>
+    <li>How much is in my account and pots?<span>get_balance + get_pots</span></li>
     <li>Find my last payment to JLCPCB.<span>search_transactions</span></li>
     <li>Compare spending this month with last month.<span>monthly_cashflow · months=2</span></li>
   </ul>
+  <p class="note">Recurring-payment detection is an estimate based on the available transaction history, not a confirmed list of subscriptions.</p>
 </div></section>
 
 <section id="how" aria-labelledby="how-h"><div class="wrap">
   <p class="label">How it works</p>
-  <h2 id="how-h">Four boxes. One of them is yours.</h2>
+  <h2 id="how-h">How your data reaches Grok.</h2>
   <ol class="flow" aria-label="Data flow">
-    <li><b>Monzo</b><small>Your account, via the Monzo Developer API. You approve access in the Monzo app.</small></li>
-    <li class="us"><b>Grokzo</b><small>Your server. Syncs transactions into SQLite and keeps the history.</small></li>
-    <li><b>MCP</b><small>Eleven read-only tools over Streamable HTTP, behind OAuth that only you can approve.</small></li>
-    <li><b>Grok</b><small>Added as a custom connector. Calls the tools and answers from the results.</small></li>
+    <li><b>Monzo</b><small>Your accounts, balances, pots and transactions, accessed through the Monzo Developer API.</small></li>
+    <li class="us"><b>Grokzo</b><small>Your server. Stores synced transactions in SQLite and exposes read-only tools.</small></li>
+    <li><b>MCP</b><small>The protocol Grok uses to discover and call Grokzo’s tools.</small></li>
+    <li><b>Grok</b><small>Connects to your server and uses the tool results to answer your questions.</small></li>
   </ol>
-  <p class="note">Grok gets structured answers to specific questions (totals, matching transactions, balances), not a dump of your account. Amounts are exact integers in pence, so totals add up.</p>
+  <p class="note">Grokzo returns structured balances, transactions and summaries when Grok calls its tools. Those results are sent to Grok for processing. Self-hosting Grokzo does not mean your financial data stays on your server.</p>
 </div></section>
 
 <section id="security" aria-labelledby="sec-h"><div class="wrap">
   <p class="label">Security</p>
-  <h2 id="sec-h">Read-only by construction.</h2>
+  <h2 id="sec-h">Read-only MCP tools.</h2>
   <div class="cols">
-    <div><h3>Grokzo can</h3><ul class="ticks yes">
-      <li>Read balances, pots and transactions</li><li>Search and total your spending</li><li>Spot recurring payments</li></ul></div>
-    <div><h3>Grokzo cannot</h3><ul class="ticks no">
-      <li>Pay anyone or move money</li><li>Withdraw from or deposit to pots</li><li>Change anything in Monzo</li></ul></div>
-    <div><h3>How that is enforced</h3><ul class="ticks">
-      <li>The Monzo client's network layer only allows six read endpoints</li>
-      <li>Only you can approve a connection; tokens are hashed at rest</li>
-      <li>No amounts, merchants or tokens in the logs</li></ul></div>
+    <div><h3>Available through Grokzo</h3><ul class="ticks yes">
+      <li>Read accounts, balances, pots and transactions</li><li>Search transactions and summarise spending</li><li>Identify possible recurring payments</li></ul></div>
+    <div><h3>Not available through Grokzo</h3><ul class="ticks no">
+      <li>Make payments or transfers</li><li>Deposit into or withdraw from pots</li><li>Modify your Monzo account or transactions</li></ul></div>
+    <div><h3>Access controls</h3><ul class="ticks">
+      <li>Bank-data requests are restricted to an allowlist of read endpoints.</li>
+      <li>MCP access requires authentication and your approval.</li>
+      <li>{{SECURITY_DOC_ITEM}}</li></ul></div>
   </div>
+  <p class="note">Read-only describes the tools Grokzo exposes. Your server still holds sensitive financial data and Monzo credentials. A compromised server or leaked credentials remain a risk.</p>
 </div></section>
 
 <section id="source" aria-labelledby="src-h"><div class="wrap">
   <p class="label">Source</p>
   <h2 id="src-h">Run your own.</h2>
-  <p class="note">One container, one SQLite file, one Debian box. MIT licensed. The public repository goes live at launch.</p>
-  <pre><code>git clone &lt;repository&gt; grokzo &amp;&amp; cd grokzo
+  <p class="note">{{SOURCE_LINE}}</p>
+  <pre><code>git clone {{REPO_CLONE}} grokzo &amp;&amp; cd grokzo
 cp .env.example .env    # Monzo client, secrets, your domain
 GROKZO_DOMAIN=mcp.example.com docker compose up -d --build</code></pre>
-  <p class="note">The Monzo Developer API is for personal use: your own account, or a few people you explicitly allow. Grokzo is a single-user tool, not a hosted service.</p>
+  <p class="note">Grokzo is a single-user, self-hosted project using the <a href="https://docs.monzo.com/">Monzo Developer API</a>. Monzo states that this API is not suitable for public applications. This version is for connecting your own account, not providing a public hosted banking service.</p>
 </div></section>
 </main>
 
 <footer><div class="wrap">
-  <p>Grokzo is an independent project and is not affiliated with, endorsed by, or sponsored by Monzo Bank Ltd or xAI.</p>
-  <p>Monzo is a trademark of Monzo Bank Ltd. Grok is a trademark of xAI. Fonts: Archivo and IBM Plex Mono, SIL Open Font License.</p>
+  <p>Grokzo is an independent open-source project. Not affiliated with or endorsed by Monzo or xAI.</p>
+  <p>Fonts: Archivo and IBM Plex Mono, SIL Open Font License.</p>
 </div></footer>
 </body>
 </html>

@@ -1,16 +1,18 @@
 # Show HN draft
 
-**Do not post until:** the real-Grok acceptance checklist passes ([../GROK-CONNECTOR.md](../GROK-CONNECTOR.md)), the
-repository is public, the demo GIF is recorded **in demo mode**, and the naming decision is made
-([../NAMING-AND-TRADEMARKS.md](../NAMING-AND-TRADEMARKS.md)).
+**Do not post until readers can actually try it.** A landing page alone does not qualify for Show HN. Needed:
+
+- a runnable public repository with the licence in place;
+- the synthetic-data demo (`GROKZO_DEMO=1`) working from a fresh clone with no bank credentials;
+- the real-Grok acceptance checklist passed ([../GROK-CONNECTOR.md](../GROK-CONNECTOR.md));
+- the demo GIF recorded **in demo mode**.
+
+The name is decided (Grokzo). The footer states independence; it does not resolve the naming risk described in
+[../NAMING-AND-TRADEMARKS.md](../NAMING-AND-TRADEMARKS.md).
 
 ## Title
 
-> Show HN: I wanted Grok to understand my Monzo account, so I built an MCP server
-
-If the project is renamed, a neutral alternative:
-
-> Show HN: A read-only MCP server for your Monzo account (works with Grok)
+> Show HN: Grokzo – A self-hosted Monzo MCP server for Grok
 
 ## URL
 
@@ -19,7 +21,7 @@ The public repository.
 ## Post text
 
 I wanted to ask Grok questions about my actual finances: what did I spend yesterday, how much have I spent at Amazon
-this month, which subscriptions am I still paying for.
+this month, which payments look like recurring subscriptions.
 
 Grok supports custom MCP connectors and Monzo has a developer API, but nothing joined them up, so I built a small
 bridge. You run it yourself (one container, one SQLite file), connect your Monzo account once, add it to Grok as a
@@ -27,15 +29,16 @@ custom connector, and ask.
 
 Things I cared about:
 
-- It is read-only by construction. The HTTP client it uses for Monzo only allows six read endpoints plus the token
+- The MCP tools are read-only. The HTTP client it uses for Monzo only allows a list of read endpoints plus the token
   exchange; pot withdrawals, transaction edits and so on are refused before a request leaves the process, and the
-  tests fail if anyone widens that.
+  tests fail if anyone widens that. The server still holds your data and Monzo credentials, so it needs looking
+  after like anything else holding financial data.
 - Only I can connect a client. Grok needs OAuth (dynamic registration and PKCE), so the server is its own small
   authorisation server, and the approval step is a page that needs my passphrase.
 - It keeps history. Monzo only gives you full history in the first five minutes after you approve an app, then 90
   days, so it imports everything in that window and stores it.
-- Answers are structured and exact: amounts are integer pence, and the tools do the adding up (by merchant, by
-  category, by month) rather than leaving it to the model.
+- Answers are structured: the tools do the adding up (by merchant, by category, by month) rather than leaving it to
+  the model, and amounts are integer pence internally. Tool results are sent to Grok to produce the answer.
 
 Limitations, honestly: Monzo's developer API is for personal use only, so this is a single-user tool, not a service.
 Monzo asks you to re-approve roughly every 90 days. Subscription detection is a heuristic. And every answer means

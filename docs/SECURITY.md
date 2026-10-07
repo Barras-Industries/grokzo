@@ -14,6 +14,18 @@ from whom, how, and what is left over. Reviewed 2026-10-06 against commit state 
 | `GROKZO_SECRET_KEY`, `GROKZO_OWNER_PASSWORD`, `MONZO_CLIENT_SECRET`, OIDC client secret | `.env` only | Key to everything else |
 | The consent step | `/oauth/consent` | The single point where a new client gains access |
 
+### Credential storage: verified versus reused
+
+Two kinds of credential live on the server and are stored differently, because they are used differently:
+
+- **Credentials Grokzo verifies** (OAuth access and refresh tokens and authorisation codes it issued to Grok): only a
+  SHA-256 hash is stored, because Grokzo never needs the original, only to compare. A database leak does not reveal
+  them. Static bearer tokens are in `.env` in plain text and compared by hash in memory.
+- **Credentials Grokzo reuses** (the Monzo access and refresh tokens): Monzo needs the actual token on every API
+  request, so these cannot be hashed. They are encrypted with Fernet using a key derived from `GROKZO_SECRET_KEY`. A
+  database copy alone does not reveal them; the database plus the `.env` does. Anyone holding a live Monzo token
+  could call Monzo endpoints outside Grokzo, including ones Grokzo's allowlist blocks.
+
 ## Actors
 
 1. Internet attacker with no credentials.

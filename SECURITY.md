@@ -23,7 +23,8 @@ Out of scope: Monzo's and xAI's own services, and attacks that require control o
 - Read-only by construction: the Monzo HTTP transport allows only six GET endpoints and the token exchange
   (`src/grokzo/monzo/guard.py`).
 - Single owner: OAuth codes are only issued after the owner signs in and approves (`src/grokzo/auth/`).
-- Secrets only in the environment; Monzo tokens encrypted at rest; OAuth tokens stored as hashes.
+- Secrets only in the environment. Monzo tokens, which Grokzo must send to Monzo, are encrypted at rest (reversibly,
+  with a key from the environment). OAuth tokens Grokzo issues and only verifies are stored as SHA-256 hashes.
 - Logs carry method, path, status and tool names only.
 - Dependencies are locked (`uv.lock`) and checked with `pip-audit`.
 
