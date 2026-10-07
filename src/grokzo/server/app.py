@@ -446,7 +446,7 @@ def render_landing(repo_url: str | None) -> str:
         }
     else:
         values = {
-            "CODE_URL": "#source",
+            "CODE_URL": "#start",
             "REPO_CLONE": "&lt;repository not yet published&gt;",
             "SOURCE_LINE": "Self-hosted. SQLite-backed. MIT licensed. The source repository is not public yet.",
             "SECURITY_DOC_ITEM": "Credential storage, logging and limitations are described in the security "
