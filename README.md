@@ -117,42 +117,36 @@ Periods are calendar dates in `Europe/London` (configurable): `today`, `yesterda
 
 Threat model and disclosure policy: [SECURITY.md](SECURITY.md), [docs/SECURITY.md](docs/SECURITY.md).
 
-## Try it locally (demo mode, no Monzo needed)
+## Try it with dummy data (no Monzo needed)
 
-Demo mode serves invented data and never contacts Monzo.
-
-With [uv](https://docs.astral.sh/uv/):
+Needs only Docker. No bank, no domain, no accounts:
 
 ```bash
 git clone <repository-url> grokzo && cd grokzo
+scripts/try-demo.sh
+```
+
+It starts Grokzo with invented transactions behind a temporary public HTTPS address (a Cloudflare quick tunnel) and
+prints the address and a token. Give both to Grok (Grok Bot: "Add this MCP server: <address>/mcp", then the token;
+grok.com: Connectors > New Connector > Custom) and ask "What did I spend yesterday?". `scripts/try-demo.sh --local`
+runs it on `http://localhost:8000` only, for curl or MCP Inspector (Grok cannot reach localhost).
+`scripts/try-demo.sh --stop` removes it.
+
+Without Docker, with [uv](https://docs.astral.sh/uv/):
+
+```bash
 uv sync
-uv run grokzo gen-secrets > .env          # random secrets
-cat >> .env <<'EOF'
-GROKZO_PUBLIC_URL=http://localhost:8000
-GROKZO_DEMO=1
-EOF
+uv run grokzo gen-secrets > .env
+printf 'GROKZO_PUBLIC_URL=http://localhost:8000\nGROKZO_DEMO=1\n' >> .env
 set -a; . ./.env; set +a
 uv run grokzo serve
 ```
 
-Then open http://localhost:8000/ and call the MCP endpoint with the static token that `gen-secrets` printed:
+## Can I host it at home?
 
-```bash
-TOKEN=$(grep GROKZO_STATIC_TOKENS .env | cut -d= -f2)
-curl -s http://localhost:8000/mcp \
-  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -H 'Accept: application/json, text/event-stream' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_balance","arguments":{}}}'
-```
-
-With Docker:
-
-```bash
-docker build -t grokzo:local .
-docker run --rm grokzo:local grokzo gen-secrets > demo.env
-printf 'GROKZO_PUBLIC_URL=http://localhost:8000\nGROKZO_DEMO=1\n' >> demo.env
-docker run --rm --env-file demo.env -p 127.0.0.1:8000:8000 grokzo:local
-```
+Yes. Grok runs in the cloud and cannot reach `localhost` or private addresses, so a home machine needs a public
+HTTPS address. The simplest is a Cloudflare Tunnel (free with a domain on Cloudflare, no port forwarding): `deploy/compose.tunnel.yml`. Any
+machine that runs Docker will do. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Install: fresh Debian 13 server → running Grokzo
 
