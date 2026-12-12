@@ -23,7 +23,7 @@ from grokzo.auth.oauth import SCOPE, OwnerOAuthProvider
 from grokzo.auth.owner import OIDC_COOKIE, SESSION_COOKIE, OidcConfig, OwnerAuth, Signer
 from grokzo.bank.provider import BankAuthError, BankError
 from grokzo.config import Settings
-from grokzo.demo import DemoProvider
+from grokzo.demo import DemoProvider, forget_old_demo_ids
 from grokzo.mcp.tools import build_mcp
 from grokzo.monzo.client import MonzoProvider
 from grokzo.server import pages
@@ -43,6 +43,8 @@ BACKFILL_WAIT_S = 300
 
 def build_state(settings: Settings, provider: Any | None = None) -> AppState:
     db = Database(settings.db_path)
+    if settings.demo:
+        forget_old_demo_ids(db)
     if provider is None:
         if settings.demo:
             provider = DemoProvider()
