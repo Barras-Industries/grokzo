@@ -57,9 +57,11 @@ Until all seven are verified, the decision remains NO-GO. No production changes 
 | # | Item | Status | Evidence / owner |
 | --- | --- | --- | --- |
 | 1 | Running image matches reviewed main, CI green | Code done: `/health` shows `build_commit`; operator to verify | John: deploy with `GROKZO_BUILD_COMMIT=$(git rev-parse HEAD)`; ADO pipeline still to be created |
-| 2 | Demo mode with no Monzo credentials | Code done: startup refuses `GROKZO_DEMO=1` with `MONZO_*` set; `/health` shows `mode` | John: confirm `mode: demo` on the live `/health` |
+| 2 | Demo mode with no Monzo credentials | Verified 12 Dec 2026: production runs `GROKZO_DEMO=1` with every `MONZO_*` and OIDC variable empty, build commit `45858854` (main at that date). Code: startup refuses `GROKZO_DEMO=1` with `MONZO_*` set; `/health` shows `mode` | John (operator check, 12 Dec 2026) |
 | 3 | Owner auth = Keycloak OIDC restricted to Matthew; no passphrase/static token unless justified | Open | John: create the `grokzo` staff-realm client and group; in OIDC mode the passphrase form is disabled. Static token: currently used by Grok Bot; remove before live, or Matthew accepts it explicitly (it bypasses the approval screen) |
-| 4 | Container hardening and host state on Vultr | Open | John: `docker inspect` (user, read-only, caps, no published port), host patching, firewall, disk encryption |
+| 4 | Container hardening and host state on Vultr | Verified 12 Dec 2026: the production container runs as user `grokzo`, with a read-only root filesystem, all capabilities dropped and no published ports (reached only through the reverse proxy). Host patching, firewall and disk encryption not yet recorded | John (operator check, 12 Dec 2026); host state still to record |
 | 5 | Encrypted backups, retention, tested restore, separate key | Code done: `scripts/backup.sh` (age, public-key only on server, retention, `--verify`), tested on lab-02 with demo data | John: install timer, keep identity off server, run `--verify` once |
 | 6 | Matthew reviews the data path to Grok/xAI and token risk | Open | Matthew |
 | 7 | Matthew performs the Monzo connection himself, only after 1 to 6 | Open | Matthew |
+
+Decision after the 12 Dec 2026 checks: still NO-GO for real Monzo data. Items 3, 5, 6 and 7 remain open.
