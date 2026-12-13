@@ -8,16 +8,24 @@ Every name and number here is invented.
 from __future__ import annotations
 
 import random
-from collections.abc import AsyncIterator
+import re
+from collections.abc import AsyncIterator, Callable, Iterator
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from grokzo.bank import models
 from grokzo.bank.provider import BankError
 from grokzo.monzo import mapper
+from grokzo.storage.db import Database
 
 ACCOUNT_ID = "acc_demo000000000000000001"
 JOINT_ID = "acc_demo000000000000000002"
+LONDON = ZoneInfo("Europe/London")
+HISTORY_DAYS = 430
+_ID = re.compile(r"tx_demo(\d{4})(\d{2})(\d{2})\d{2}")
+_ONE_OFF_CYCLE = 42
+_ONE_OFF_EPOCH = date(2026, 9, 16).toordinal()
 
 _MERCHANTS = {
     "tesco": ("merch_demo_tesco", "Tesco", "groceries", "🛒"),
@@ -38,12 +46,51 @@ _MERCHANTS = {
 
 
 class DemoProvider:
+    """Invented bank whose history always runs up to the current date (Europe/London).
+
+    Each day's transactions depend only on the seed and that date, so the history for a given date is always the
+    same, ids (`tx_demoYYYYMMDDNN`) never change once a day exists, and a long-running server keeps gaining new
+    days. Pass `today` to pin the date (whole day visible) or `clock` to drive time from a test.
+    """
+
     name = "demo"
 
-    def __init__(self, today: date | None = None, seed: int = 7) -> None:
-        self.today = today or datetime.now(UTC).date()
-        self._raw = _generate(self.today, seed)
-        self._by_id = {r["id"]: r for r in self._raw}
+    def __init__(self, today: date | None = None, seed: int = 7, clock: Callable[[], datetime] | None = None) -> None:
+        if clock is None:
+            if today is not None:
+                pinned = datetime.combine(today, time(23, 59, 59), tzinfo=LONDON)
+                clock = lambda: pinned  # noqa: E731
+            else:
+                clock = lambda: datetime.now(UTC)  # noqa: E731
+        self._clock = clock
+        self._seed = seed
+        self._days: dict[date, list[dict[str, Any]]] = {}
+
+    def _now(self) -> datetime:
+        return self._clock().astimezone(UTC)
+
+    @property
+    def today(self) -> date:
+        return self._now().astimezone(LONDON).date()
+
+    def _day(self, day: date) -> list[dict[str, Any]]:
+        if day not in self._days:
+            self._days[day] = _generate_day(day, self._seed)
+        return self._days[day]
+
+    def _visible(self) -> Iterator[dict[str, Any]]:
+        """Every transaction from the history window up to now, settled status as of now."""
+        now = self._now()
+        today = now.astimezone(LONDON).date()
+        first = today - timedelta(days=HISTORY_DAYS)
+        for d in [d for d in self._days if d < first]:
+            del self._days[d]
+        day = first
+        while day <= today:
+            for r in self._day(day):
+                if _created(r) <= now:
+                    yield _as_of(r, now)
+            day += timedelta(days=1)
 
     async def accounts(self) -> list[models.Account]:
         start = (self.today - timedelta(days=500)).isoformat() + "T09:00:00Z"
@@ -124,15 +171,22 @@ class DemoProvider:
         return [mapper.pot(account_id, p) for p in raw]
 
     async def transaction(self, transaction_id: str) -> models.Transaction:
-        r = self._by_id.get(transaction_id)
-        if r is None:
-            raise BankError("Not found at Monzo.")
-        return mapper.transaction(r)
+        m = _ID.fullmatch(transaction_id)
+        now = self._now()
+        if m:
+            try:
+                day = date(int(m[1]), int(m[2]), int(m[3]))
+            except ValueError:
+                day = None
+            for r in self._day(day) if day else []:
+                if r["id"] == transaction_id and _created(r) <= now:
+                    return mapper.transaction(_as_of(r, now))
+        raise BankError("Not found at Monzo.")
 
     async def transactions_raw(
         self, account_id: str, since: datetime | str | None = None, before: datetime | None = None
     ) -> AsyncIterator[tuple[models.Transaction, dict[str, Any]]]:
-        for r in self._raw:
+        for r in self._visible():
             if r["account_id"] != account_id:
                 continue
             t = mapper.transaction(r)
@@ -147,13 +201,31 @@ class DemoProvider:
             yield t
 
 
-def _generate(today: date, seed: int) -> list[dict[str, Any]]:
-    rng = random.Random(seed)  # noqa: S311 - fake data, not security
+def forget_old_demo_ids(db: Database) -> int:
+    """Drop demo rows stored by older versions, whose ids counted from the server's start date and so would sit
+    beside today's date-based ids as a second, overlapping history. Only ever touches provider='demo' rows."""
+    with db.tx() as c:
+        return c.execute(
+            "DELETE FROM transactions WHERE provider = 'demo' AND id NOT GLOB ?", ("tx_demo" + "[0-9]" * 10,)
+        ).rowcount
+
+
+def _created(r: dict[str, Any]) -> datetime:
+    return datetime.fromisoformat(r["created"])
+
+
+def _as_of(r: dict[str, Any], now: datetime) -> dict[str, Any]:
+    """The record as the bank would show it at `now`: card payments settle a day after they were made."""
+    settles = _created(r) + timedelta(days=1)
+    return {**r, "settled": "" if settles > now else settles.isoformat().replace("+00:00", "Z")}
+
+
+def _generate_day(day: date, seed: int) -> list[dict[str, Any]]:
+    """One day's transactions, a pure function of the seed and the date (`settled` is filled in by `_as_of`)."""
+    rng = random.Random(f"grokzo-demo:{seed}:{day.isoformat()}")  # noqa: S311 - fake data, not security
     out: list[dict[str, Any]] = []
-    n = 0
 
     def tx(
-        day: date,
         amount: int,
         merchant: str | None = None,
         *,
@@ -163,10 +235,6 @@ def _generate(today: date, seed: int) -> list[dict[str, Any]]:
         account: str = ACCOUNT_ID,
         **extra: Any,
     ) -> None:
-        nonlocal n
-        if day > today:
-            return
-        n += 1
         created = datetime.combine(day, time(hour, rng.randint(0, 59), rng.randint(0, 59)), tzinfo=UTC)
         m = None
         if merchant:
@@ -181,17 +249,16 @@ def _generate(today: date, seed: int) -> list[dict[str, Any]]:
                 "address": {"city": "London", "country": "GBR"},
                 "online": merchant in ("amazon", "netflix", "spotify", "icloud", "jlcpcb", "github", "trainline"),
             }
-        settled = "" if (today - day).days < 1 else (created + timedelta(days=1)).isoformat().replace("+00:00", "Z")
         out.append(
             {
-                "id": f"tx_demo{n:08d}",
+                "id": f"tx_demo{day:%Y%m%d}{len(out) + 1:02d}",
                 "account_id": account,
                 "amount": amount,
                 "currency": "GBP",
                 "local_amount": extra.pop("local_amount", amount),
                 "local_currency": extra.pop("local_currency", "GBP"),
                 "created": created.isoformat().replace("+00:00", "Z"),
-                "settled": settled,
+                "settled": "",
                 "description": desc or (m["name"].upper() if m else "TRANSFER"),
                 "category": category or (m["category"] if m else "general"),
                 "merchant": m,
@@ -204,81 +271,75 @@ def _generate(today: date, seed: int) -> list[dict[str, Any]]:
             }
         )
 
-    start = today - timedelta(days=430)
-    d = start
-    while d <= today:
-        dom, dow = d.day, d.weekday()
-        if dom == 25:
-            tx(
-                d,
-                385_000,
-                desc="ACME ENGINEERING LTD SALARY",
-                category="income",
-                hour=6,
-                counterparty={"name": "Acme Engineering Ltd"},
-                scheme="bacs",
-            )
-            tx(
-                d,
-                -50_000,
-                desc="pot_demo_rainy",
-                category="savings",
-                hour=7,
-                metadata={"pot_id": "pot_demo_rainy"},
-                scheme="uk_retail_pot",
-            )
-        if dom == 1:
-            tx(
-                d,
-                -145_000,
-                desc="RENT",
-                category="bills",
-                hour=8,
-                counterparty={"name": "Landlord Lettings Ltd"},
-                scheme="payport_faster_payments",
-            )
-            tx(d, -40_000, account=JOINT_ID, desc="Household", category="transfers", hour=8)
-        if dom == 3:
-            tx(d, -1_899, "netflix", hour=4)
-        if dom == 9:
-            tx(d, -1_199, "spotify", hour=4)
-        if dom == 14:
-            tx(d, -299, "icloud", hour=4)
-            tx(d, -3_499, "gym", hour=5)
-        if dom == 18:
-            tx(d, -rng.randint(9_000, 14_000), "octopus", hour=9)
-        if dom == 5 and d.month in (1, 4, 7, 10):
-            tx(d, -400, "github", hour=3)
-        if dow in (2, 5):
-            tx(d, -rng.randint(2_500, 9_500), rng.choice(["tesco", "sainsburys"]), hour=18)
-        if dow < 5 and rng.random() < 0.55:
-            tx(d, -rng.choice([385, 420, 495, 650]), "pret", hour=8)
-        if dow < 5 and rng.random() < 0.7:
-            tx(d, -rng.choice([280, 290, 560, 880]), "tfl", hour=19, desc="TFL TRAVEL CH")
-        if rng.random() < 0.12:
-            tx(d, -rng.randint(899, 8_999), "amazon", hour=21)
-        if rng.random() < 0.05:
-            tx(d, -rng.randint(4_500, 9_800), "dishoom", hour=20)
-        if rng.random() < 0.02:
-            tx(d, -rng.randint(3_000, 12_000), "trainline", hour=10)
-        if dom == 11 and d.month % 2 == 0:
-            tx(
-                d,
-                -rng.randint(2_100, 18_700),
-                "jlcpcb",
-                hour=15,
-                local_amount=-rng.randint(2_500, 22_000),
-                local_currency="USD",
-            )
-        d += timedelta(days=1)
+    dom, dow = day.day, day.weekday()
+    if dom == 25:
+        tx(
+            385_000,
+            desc="ACME ENGINEERING LTD SALARY",
+            category="income",
+            hour=6,
+            counterparty={"name": "Acme Engineering Ltd"},
+            scheme="bacs",
+        )
+        tx(
+            -50_000,
+            desc="pot_demo_rainy",
+            category="savings",
+            hour=7,
+            metadata={"pot_id": "pot_demo_rainy"},
+            scheme="uk_retail_pot",
+        )
+    if dom == 1:
+        tx(
+            -145_000,
+            desc="RENT",
+            category="bills",
+            hour=8,
+            counterparty={"name": "Landlord Lettings Ltd"},
+            scheme="payport_faster_payments",
+        )
+        tx(-40_000, account=JOINT_ID, desc="Household", category="transfers", hour=8)
+    if dom == 3:
+        tx(-1_899, "netflix", hour=4)
+    if dom == 9:
+        tx(-1_199, "spotify", hour=4)
+    if dom == 14:
+        tx(-299, "icloud", hour=4)
+        tx(-3_499, "gym", hour=5)
+    if dom == 18:
+        tx(-rng.randint(9_000, 14_000), "octopus", hour=9)
+    if dom == 5 and day.month in (1, 4, 7, 10):
+        tx(-400, "github", hour=3)
+    # Every day has a coffee, a train ticket and a shop, so "what did I spend yesterday?" always has an answer.
+    tx(-rng.choice([385, 420, 495, 650, 1_240]), "pret", hour=8)
+    tx(-rng.choice([590, 1_120, 1_480, 2_350]), "trainline", hour=7)
+    if dow in (2, 5):
+        tx(-rng.randint(2_500, 9_500), rng.choice(["tesco", "sainsburys"]), hour=18)
+    tx(-rng.randint(350, 6_830), "tesco", hour=17)
+    if dow < 5 and rng.random() < 0.7:
+        tx(-rng.choice([280, 290, 560, 880]), "tfl", hour=19, desc="TFL TRAVEL CH")
+    if rng.random() < 0.12:
+        tx(-rng.randint(899, 8_999), "amazon", hour=21)
+    if rng.random() < 0.05:
+        tx(-rng.randint(4_500, 9_800), "dishoom", hour=20)
+    if dom == 11 and day.month % 2 == 0:
+        tx(
+            -rng.randint(2_100, 18_700),
+            "jlcpcb",
+            hour=15,
+            local_amount=-rng.randint(2_500, 22_000),
+            local_currency="USD",
+        )
 
-    # A few memorable one-offs.
-    tx(today - timedelta(days=20), -24_999, "amazon", hour=22, notes="Bench power supply #lab")
-    tx(today - timedelta(days=17), 24_999, "amazon", hour=10, desc="AMAZON REFUND")
-    tx(today - timedelta(days=9), -12_000, "dishoom", hour=21, decline_reason="INSUFFICIENT_FUNDS")
-    tx(today - timedelta(days=40), 20_000, desc="Top up", category="mondo", is_load=True, hour=9)
-    tx(today - timedelta(days=1), -1_240, "pret", hour=8)
-    tx(today - timedelta(days=1), -6_830, "tesco", hour=18)
-    tx(today - timedelta(days=1), -2_350, "trainline", hour=7)
+    # A few memorable one-offs, repeating every few weeks so recent history always has them.
+    beat = (day.toordinal() - _ONE_OFF_EPOCH) % _ONE_OFF_CYCLE
+    if beat == 0:
+        tx(-24_999, "amazon", hour=22, notes="Bench power supply #lab")
+    if beat == 3:
+        tx(24_999, "amazon", hour=10, desc="AMAZON REFUND")
+    if beat == 11:
+        tx(-12_000, "dishoom", hour=21, decline_reason="INSUFFICIENT_FUNDS")
+    if beat == 20:
+        tx(20_000, desc="Top up", category="mondo", is_load=True, hour=9)
     out.sort(key=lambda r: (r["created"], r["id"]))
     return out
