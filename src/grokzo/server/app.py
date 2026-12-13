@@ -26,7 +26,7 @@ from grokzo.config import Settings
 from grokzo.demo import DemoProvider
 from grokzo.mcp.tools import build_mcp
 from grokzo.monzo.client import MonzoProvider
-from grokzo.server import pages
+from grokzo.server import pages, site
 from grokzo.server.state import AppState
 from grokzo.storage.db import Database
 from grokzo.storage.secrets import SecretStore
@@ -112,6 +112,15 @@ class RateLimiter:
 
 
 SENSITIVE_AUTH_PATHS = ("/owner/login", "/token", "/register", "/authorize", "/oauth/consent", "/monzo/")
+PUBLIC_SITE_PATHS = (*site.PUBLIC_PAGES, "/robots.txt", "/sitemap.xml")
+PUBLIC_CACHE = {"cache-control": "public, max-age=300"}
+
+
+def _host(scope: Scope) -> str:
+    for k, v in scope.get("headers", []):
+        if k == b"host":
+            return v.decode("latin-1").strip().lower()
+    return ""
 
 
 class EdgeMiddleware:
@@ -124,6 +133,7 @@ class EdgeMiddleware:
         s = state.settings
         self.ip_header = s.client_ip_header
         self.hsts = s.is_https
+        self.hosts = {s.public_host.lower(), f"localhost:{s.port}", f"127.0.0.1:{s.port}"}
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -140,6 +150,13 @@ class EdgeMiddleware:
             await resp(scope, receive, send)
             self.state.metrics.http_request(429)
             log.warning("rate limited bucket=%s", bucket)
+            return
+
+        if path in PUBLIC_SITE_PATHS and _host(scope) not in self.hosts:
+            # Same rule as the MCP transport's DNS-rebinding check: serve the site only under its own name.
+            resp = Response("Misdirected request", status_code=421, media_type="text/plain")
+            await resp(scope, receive, send)
+            self.state.metrics.http_request(421)
             return
 
         if path.startswith("/mcp"):
@@ -163,7 +180,7 @@ class EdgeMiddleware:
                 add(b"x-frame-options", b"DENY")
                 add(b"permissions-policy", b"camera=(), microphone=(), geolocation=(), interest-cohort=()")
                 add(b"cross-origin-opener-policy", b"same-origin")
-                if path == "/" or path.startswith("/assets/"):
+                if path in PUBLIC_SITE_PATHS or path.startswith("/assets/"):
                     add(
                         b"content-security-policy",
                         b"default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
@@ -228,10 +245,31 @@ def create_app(settings: Settings, provider: Any | None = None) -> tuple[Any, Ap
 
     # ---------------------------------------------------------------- landing + health
     landing_html = render_landing(s.repo_url)
+    site_pages = {
+        "/docs": site.render_docs(s.repo_url),
+        "/privacy": site.render_privacy(s.repo_url),
+        "/security": site.render_security(s.repo_url),
+    }
+    robots = site.robots_txt(s.public_url)
+    sitemap = site.sitemap_xml(s.public_url)
 
     @mcp.custom_route("/", methods=["GET"], include_in_schema=False)
     async def landing(request: Request) -> Response:
-        return HTMLResponse(landing_html, headers={"cache-control": "public, max-age=300"})
+        return HTMLResponse(landing_html, headers=PUBLIC_CACHE)
+
+    async def site_page(request: Request) -> Response:
+        return HTMLResponse(site_pages[request.url.path], headers=PUBLIC_CACHE)
+
+    for path in site_pages:
+        mcp.custom_route(path, methods=["GET"], include_in_schema=False)(site_page)
+
+    @mcp.custom_route("/robots.txt", methods=["GET"], include_in_schema=False)
+    async def robots_txt(request: Request) -> Response:
+        return Response(robots, media_type="text/plain", headers=PUBLIC_CACHE)
+
+    @mcp.custom_route("/sitemap.xml", methods=["GET"], include_in_schema=False)
+    async def sitemap_xml(request: Request) -> Response:
+        return Response(sitemap, media_type="application/xml", headers=PUBLIC_CACHE)
 
     @mcp.custom_route("/assets/{name:path}", methods=["GET"], include_in_schema=False)
     async def assets(request: Request) -> Response:
@@ -453,6 +491,8 @@ def render_landing(repo_url: str | None) -> str:
             "SECURITY_DOC_ITEM": "Credential storage, logging and limitations are described in the security "
             "documentation in the source repository (not public yet).",
         }
+    values["NAV"] = site.nav(repo_url)
+    values["FOOTER"] = site.footer(repo_url)
     for key, value in values.items():
         html = html.replace("{{" + key + "}}", value)
     return html

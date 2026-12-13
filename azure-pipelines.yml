@@ -1,4 +1,12 @@
-# Grokzo CI: lint, tests, dependency audit, container build. No deployment stage yet (host pending).
+# Grokzo on the common bi-platform pipeline (AB#319, BI-Utilities/bi-platform MIGRATION.md):
+#   Check              lint, tests (Monzo mocked), dependency audit, secret check
+#   Build              build ONE image from this commit, scan it, and on main push it to ACR by digest
+#   Deploy_staging     main only: bi-ci-deploy on the staging host runs that digest in demo mode
+#                      (GROKZO_DEMO=1, no bank credentials), health-checks it, rolls back on failure
+#                      (https://grokzo-staging.barrasindustries.com/)
+#   Deploy_production  after staging, and only once Matt approves in ADO: the SAME digest on production
+#                      (https://grokzo.barrasindustries.com/)
+# PR builds run Check and Build (build and scan, no push) and deploy nothing.
 trigger:
   branches:
     include: [main]
@@ -9,26 +17,51 @@ pr:
 pool:
   vmImage: ubuntu-latest
 
-steps:
-  - bash: curl -LsSf https://astral.sh/uv/0.12.18/install.sh | sh && echo "##vso[task.prependpath]$HOME/.local/bin"
-    displayName: Install uv
-  - bash: uv sync --locked
-    displayName: Install dependencies (locked)
-  - bash: uv run ruff check src tests && uv run ruff format --check src tests
-    displayName: Lint
-  - bash: uv run pytest -q --junitxml=test-results.xml
-    displayName: Tests (Monzo mocked; no credentials)
-  - task: PublishTestResults@2
-    condition: always()
-    inputs:
-      testResultsFiles: test-results.xml
-  - bash: |
-      uv export --no-dev --format requirements-txt --no-emit-project -q > requirements.lock.txt
-      uv run pip-audit -r requirements.lock.txt --disable-pip
-    displayName: Dependency audit (pip-audit)
-  - bash: |
-      # Fail if anything that looks like a secret is tracked.
-      ! git grep -nE '(MONZO_CLIENT_SECRET|GROKZO_SECRET_KEY|GROKZO_OWNER_PASSWORD|GROKZO_STATIC_TOKENS)=[A-Za-z0-9_-]{16,}' -- ':!*.md'
-    displayName: Secret check
-  - bash: docker build -t grokzo:$(Build.SourceVersion) .
-    displayName: Build container
+resources:
+  repositories:
+    - {repository: platform, type: git, name: BI-Utilities/bi-platform, ref: refs/heads/main}   # common build and deploy stages
+
+stages:
+  - stage: Check
+    jobs:
+      - job: checks
+        steps:
+          - bash: curl -LsSf https://astral.sh/uv/0.12.18/install.sh | sh && echo "##vso[task.prependpath]$HOME/.local/bin"
+            displayName: Install uv
+          - bash: uv sync --locked
+            displayName: Install dependencies (locked)
+          - bash: uv run ruff check src tests && uv run ruff format --check src tests
+            displayName: Lint
+          - bash: uv run pytest -q --junitxml=test-results.xml
+            displayName: Tests (Monzo mocked; no credentials)
+          - task: PublishTestResults@2
+            condition: always()
+            inputs:
+              testResultsFiles: test-results.xml
+          - bash: |
+              uv export --no-dev --format requirements-txt --no-emit-project -q > requirements.lock.txt
+              uv run pip-audit -r requirements.lock.txt --disable-pip
+            displayName: Dependency audit (pip-audit)
+          - bash: |
+              # Fail if anything that looks like a secret is tracked.
+              ! git grep -nE '(MONZO_CLIENT_SECRET|GROKZO_SECRET_KEY|GROKZO_OWNER_PASSWORD|GROKZO_STATIC_TOKENS)=[A-Za-z0-9_-]{16,}' -- ':!*.md'
+            displayName: Secret check
+
+  # The common stages from bi-platform. This repo holds no deploy key: the keys are in the ADO library
+  # groups bi-ci-deploy-grokzo-{staging,production} (production behind Matt's approval).
+  - template: templates/build-image.yml@platform
+    parameters:
+      app: grokzo
+
+  - template: templates/deploy-env.yml@platform
+    parameters:
+      app: grokzo
+      environment: staging
+      dependsOn: Build
+      healthUrl: https://grokzo-staging.barrasindustries.com/healthz
+
+  - template: templates/deploy-env.yml@platform
+    parameters:
+      app: grokzo
+      environment: production   # always after Deploy_staging, its digest only, and only once Matt approves
+      healthUrl: https://grokzo.barrasindustries.com/healthz

@@ -25,6 +25,9 @@ which Monzo only allows for your own account (or a few people you explicitly all
 
 Built by Matthew Barras. MIT licensed.
 
+**Live demo:** [grokzo.barrasindustries.com](https://grokzo.barrasindustries.com) (invented data only). Setup guide:
+[grokzo.barrasindustries.com/docs](https://grokzo.barrasindustries.com/docs).
+
 <!-- Demo: docs/assets/demo.gif, recorded in demo mode (invented data). Not recorded yet; see docs/DEMO.md. -->
 > **Demo:** a GIF of Grok answering "What did I spend yesterday?" will go here (`docs/assets/demo.gif`). It is
 > recorded in demo mode with invented data. See [docs/DEMO.md](docs/DEMO.md).

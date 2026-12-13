@@ -29,10 +29,13 @@ a:focus-visible{outline:2px solid var(--fg);outline-offset:3px}
 .skip{position:absolute;left:-999px}.skip:focus{left:1rem;top:1rem;background:var(--raised);padding:.5rem 1rem;z-index:2}
 .wrap{max-width:68rem;margin:0 auto;padding:0 1rem}
 header.top{border-bottom:2px solid var(--strong)}
-header.top .wrap{display:flex;justify-content:space-between;align-items:center;min-height:3.75rem;gap:1rem}
+header.top .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;min-height:3.75rem;column-gap:1rem}
 .brand{display:flex;align-items:center;gap:.6rem;font:800 1.15rem/1 var(--sans);font-stretch:62.5%;letter-spacing:.06em;text-transform:uppercase;text-decoration:none}
 .brand i{width:.85rem;height:.85rem;background:var(--accent);display:inline-block}
-nav a{font:500 .75rem/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;text-decoration:none;margin-left:1.25rem}
+nav{display:flex;flex-wrap:wrap;column-gap:1.25rem}
+nav a{display:inline-flex;align-items:center;min-height:44px;font:500 .75rem/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;text-decoration:none}
+nav a[aria-current=page]{text-decoration:underline;text-decoration-thickness:2px}
+footer nav{margin:0 0 .5rem}
 nav a:hover{text-decoration:underline}
 .label{font:500 .75rem/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--subtle);margin:0 0 1rem}
 h1,h2{font-family:var(--sans);font-stretch:62.5%;font-weight:700;text-transform:uppercase;letter-spacing:.005em;margin:0}
@@ -77,7 +80,7 @@ code{font-family:var(--mono);font-size:.9em}
 .faq p{color:var(--muted);margin:0}
 @media (max-width:760px){.flow{grid-template-columns:1fr;gap:2rem}
 .flow li:not(:last-child)::after{content:"↓";right:auto;left:50%;top:auto;bottom:-1.7rem;transform:translateX(-50%)}
-nav a{margin-left:.9rem}.hero{padding-top:3rem;padding-bottom:2.5rem}}
+nav{column-gap:.9rem}header.top .wrap{padding-top:.75rem}.hero{padding-top:3rem;padding-bottom:2.5rem}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 </style>
 </head>
@@ -85,7 +88,7 @@ nav a{margin-left:.9rem}.hero{padding-top:3rem;padding-bottom:2.5rem}}
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap">
   <a class="brand" href="/" aria-label="Grokzo home"><i aria-hidden="true"></i>Grokzo</a>
-  <nav aria-label="Main"><a href="#how">How</a><a href="#security">Security</a><a href="#start">Get started</a></nav>
+  {{NAV}}
 </div></header>
 
 <main id="main">
@@ -175,9 +178,6 @@ GROKZO_DOMAIN=mcp.example.com docker compose up -d --build</code></pre>
 </div></section>
 </main>
 
-<footer><div class="wrap">
-  <p>Grokzo is an independent open-source project. Not affiliated with or endorsed by Monzo or xAI.</p>
-  <p>Fonts: Archivo and IBM Plex Mono, SIL Open Font License.</p>
-</div></footer>
+{{FOOTER}}
 </body>
 </html>
